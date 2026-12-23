@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Juno Flares</title>
+<meta name="description" content="Pixel art dancer Juno Flares performing real motion-captured dancing on a 32 by 32 grid, beside the recorded skeleton with motion trails. Pause, scrub, step frames, slow it down, jump between five dance sections and change how strongly small body movements are exaggerated. Mocap to pixel art, rotoscope, funk and disco sprite animation.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#0f7f83,#083f47);--ink:#fff3d6;--dk:#2a1235;--hot:#ff5a4d;--sun:#ffcf56}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Rubik",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1120px;margin:auto;padding:24px 16px 32px}
+h1{font:400 clamp(38px,6vw,52px)/1.05 "Shrikhand","Rubik",serif;margin:0 0 6px}p{margin:0 0 18px;max-width:64ch}
+.pair{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:end}
+figure{margin:0}figcaption{padding-top:6px}
+canvas{display:block;width:100%;aspect-ratio:1;border:6px solid var(--dk);background:var(--ink)}#px{image-rendering:pixelated}
+button{font:inherit;min-height:44px;padding:6px 14px;border:3px solid var(--dk);background:var(--ink);color:var(--dk);cursor:pointer}
+button[aria-current=true],button[aria-pressed=true]{background:var(--sun)}
+button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.sl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 28px;margin-top:10px}
+label{display:flex;align-items:center;gap:12px}input{flex:1;accent-color:var(--sun);height:44px}output{min-width:3.2em;font-variant-numeric:tabular-nums}
+small{display:block;font-size:14px;margin-top:18px;max-width:80ch}
+@media(max-width:640px){.pair{grid-template-columns:minmax(0,1fr)}.pair figure+figure{width:62%}.sl{grid-template-columns:minmax(0,1fr)}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600&family=Shrikhand&display=swap">
+</head><body><main>
+<h1>Juno Flares</h1>
+<p>Real dancers, recorded joint by joint, then redrawn 30 times a second on a 32 × 32 grid.</p>
+<div class="pair">
+<figure><canvas id="px" width="32" height="32" role="img" aria-label="Pixel art dancer in a coral jacket and teal flares, dancing"></canvas><figcaption>The sprite</figcaption></figure>
+<figure><canvas id="sk" width="480" height="480" role="img" aria-label="Recorded skeleton at the same moment, with trails behind the hands and hips"></canvas><figcaption>The recording, with hand and hip trails</figcaption></figure>
+</div>
+<div class="row" id="marks"></div>
+<div class="row"><button id="play">Pause</button><button id="prev" aria-label="Previous frame">‹ Frame</button><button id="next" aria-label="Next frame">Frame ›</button><button id="beat" aria-pressed="false">Beat</button></div>
+<div class="sl">
+<label>Position <input id="pos" type="range" min="0" value="0"></label>
+<label>Speed <input id="speed" type="range" min="0.25" max="1.25" step="0.25" value="1"><output id="sv">1×</output></label>
+<label>Sway boost <input id="gain" type="range" min="1" max="2" step="0.1" value="1.4"><output id="gv">1.4×</output></label>
+</div>
+<small>Motion data obtained from mocap.cs.cmu.edu, takes 15_04 and 60_01. The database was created with funding from NSF EIA-0196217. The section names are descriptive, and the joins between sections are blended over 0.3 seconds.</small>
+</main>
+<script src="moves.js"></script><script src="juno.js"></script>
+<script>{
+const M=MOVES,$=i=>document.getElementById(i),N=M.n,px=$('px').getContext('2d'),sk=$('sk').getContext('2d'),img=px.createImageData(32,32);
+const rgb=Juno.PAL.map(c=>c?[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)).concat(255):[0,0,0,0]);
+const raw=Juno.prepare(M,1);let S=Juno.prepare(M,1.4),f=0,on=!matchMedia('(prefers-reduced-motion:reduce)').matches,speed=1,acc=0,last=0,ac=null,cur=-1;
+const B=[[0,9],[9,10],[10,11],[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[10,12],[12,13],[13,14],[10,15],[15,16],[16,17]];
+$('pos').max=N-1;$('marks').innerHTML=M.marks.map(m=>`<button data-at="${m.at}">${m.label}</button>`).join('');const btn=[...$('marks').children];
+function draw(){Juno.draw(S,f).forEach((c,i)=>img.data.set(rgb[c],i*4));px.putImageData(img,0,0);
+ const k=15,P=(q)=>[(q[0]+.5)*k,(q[1]+.5)*k];sk.clearRect(0,0,480,480);sk.lineCap=sk.lineJoin='round';
+ for(const [j,c] of [[17,'#0c6a7c'],[14,'#ff5a4d'],[0,'#e09a00']])for(let i=22;i>0;i--){const a=P(raw[(f-i+N)%N].q[j]),b=P(raw[(f-i+1+N)%N].q[j]);sk.globalAlpha=.75*(1-i/23);sk.strokeStyle=c;sk.lineWidth=9*(1-i/26);sk.beginPath();sk.moveTo(...a);sk.lineTo(...b);sk.stroke()}
+ sk.globalAlpha=1;sk.strokeStyle='#2a1235';sk.lineWidth=6;const q=raw[f].q;for(const[a,b]of B){sk.beginPath();sk.moveTo(...P(q[a]));sk.lineTo(...P(q[b]));sk.stroke()}
+ sk.fillStyle='#2a1235';sk.beginPath();sk.arc(...P([q[11][0],q[11][1]-1.2]),22,0,7);sk.fill();
+ $('pos').value=f;let m=0;M.marks.forEach((x,i)=>{if(f>=x.at)m=i});if(m!==cur){cur=m;btn.forEach((b,i)=>b.setAttribute('aria-current',i===m))}}
+function tone(type,a,b,len,vol){const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(a,t);o.frequency.exponentialRampToValueAtTime(b,t+len);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len)}
+let step=0;const bass=[0,null,null,0,null,3,5,null,0,null,10,null,7,null,5,3];
+function sound(){if(!ac||ac.state!=='running'||f%4)return;const s=step++%16;if(s===0||s===7||s===10)tone('sine',140,45,.18,.5);if(s%8===4)tone('triangle',400,150,.1,.25);if(s%2===0)tone('square',6200,5000,.02,.02);const n=bass[s];if(n!==null){const h=82*2**(n/12);tone('sawtooth',h,h*.99,.12,.11)}}
+function go(n){f=(n+N)%N;draw()}function setOn(v){on=v;$('play').textContent=v?'Pause':'Play'}
+function tick(t){const d=Math.min(120,t-last);last=t;if(on){acc+=d*speed;let c=0;while(acc>=1000/30){acc-=1000/30;f=(f+1)%N;c=1;sound()}if(c)draw()}requestAnimationFrame(tick)}
+$('play').onclick=()=>setOn(!on);$('prev').onclick=()=>{setOn(false);go(f-1)};$('next').onclick=()=>{setOn(false);go(f+1)};
+$('pos').oninput=e=>{setOn(false);go(+e.target.value)};$('speed').oninput=e=>{speed=+e.target.value;$('sv').textContent=speed+'×'};
+$('gain').oninput=e=>{S=Juno.prepare(M,+e.target.value);$('gv').textContent=(+e.target.value).toFixed(1)+'×';draw()};
+$('marks').onclick=e=>{const b=e.target.closest('button');if(b)go(+b.dataset.at)};
+$('beat').onclick=e=>{const b=e.currentTarget;if(!ac){ac=new AudioContext();b.setAttribute('aria-pressed',true)}else{const r=ac.state==='running';r?ac.suspend():ac.resume();b.setAttribute('aria-pressed',!r)}};
+setOn(on);draw();requestAnimationFrame(tick);
+}</script></body></html>

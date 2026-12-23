@@ -1,0 +1,565 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Spindrop</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;800&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one-screen arcade. HUD strip on top, a square clock dial filling the middle, a rule strip below. Single deliberate dark look: a planetarium clock face. */
+:root{
+  --night:#0b1029;
+  --dial:#141b44;
+  --brass:#d6ad64;
+  --ink:#eef0ff;
+  --muted:#8e95c8;
+  --danger:#ff5d73;
+  --veil:rgba(9,13,36,.86);
+  --display:"Unbounded","Arial Black",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{background:var(--night);color:var(--ink);font-family:var(--mono);overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.app{height:100%;box-sizing:border-box;max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:8px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+h1{font-family:var(--display);font-weight:800;font-size:clamp(20px,5vw,28px);letter-spacing:.02em;margin:0;line-height:1;color:var(--ink)}
+h1 span{color:var(--brass)}
+.stats{display:flex;gap:18px}
+.stat{display:flex;flex-direction:column;gap:2px;align-items:flex-end}
+.stat small{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.stat b{font-weight:600;font-size:18px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.stage{flex:1;min-height:0;position:relative;display:grid;place-items:center;cursor:pointer}
+canvas{display:block;max-width:100%}
+.overlay{position:absolute;inset:0;display:grid;place-items:center;padding:8px}
+.card{background:var(--veil);border:1px solid rgba(214,173,100,.35);border-radius:18px;padding:22px 22px 20px;max-width:380px;width:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:14px;backdrop-filter:blur(3px)}
+.card h2{font-family:var(--display);font-weight:800;font-size:clamp(22px,6vw,30px);margin:0;letter-spacing:.02em;text-wrap:balance}
+.card p{margin:0;line-height:1.5;font-size:13px;color:var(--ink)}
+.card .lede{color:var(--muted)}
+.rules{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px;font-size:13px;line-height:1.4}
+.rules li{display:grid;grid-template-columns:22px 1fr;gap:10px;align-items:start}
+.glyph{width:22px;height:22px;display:block}
+.final{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.final div{display:flex;flex-direction:column;gap:2px}
+.final small{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.final b{font-size:20px;font-variant-numeric:tabular-nums}
+button{font-family:var(--display);font-weight:500;font-size:15px;letter-spacing:.04em;background:var(--brass);color:var(--night);border:0;border-radius:999px;padding:12px 20px;cursor:pointer}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+button.ghost{background:transparent;color:var(--muted);font-family:var(--mono);font-size:12px;letter-spacing:.06em;padding:4px 8px;border:1px solid rgba(142,149,200,.35)}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:rgba(142,149,200,.1);padding:4px;border-radius:999px}
+.modes button{background:transparent;color:var(--muted);padding:8px 10px;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.1}
+.modes button small{font-family:var(--mono);font-size:10px;letter-spacing:.08em;font-weight:400}
+.modes button[aria-checked="true"]{background:var(--brass);color:var(--night)}
+.ruleset{display:flex;flex-direction:column;gap:12px}
+.modetag{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--brass);margin-left:8px;font-family:var(--mono);font-weight:600;vertical-align:middle}
+footer{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--muted);letter-spacing:.04em}
+.newbest{color:var(--brass);font-family:var(--display);font-size:12px;letter-spacing:.1em}
+</style>
+
+<div class="app">
+  <header>
+    <h1>SPIN<span>DROP</span><small class="modetag" id="modeTag">Eclipse</small></h1>
+    <div class="stats">
+      <div class="stat"><small>Score</small><b id="score">0</b></div>
+      <div class="stat"><small>Level</small><b id="level">1</b></div>
+      <div class="stat"><small>Best</small><b id="best">0</b></div>
+    </div>
+  </header>
+
+  <div class="stage" id="stage">
+    <canvas id="cv" aria-label="Spindrop game board"></canvas>
+
+    <div class="overlay" id="ovStart">
+      <div class="card">
+        <h2>Spindrop</h2>
+        <p class="lede">The hand sweeps the dial carrying a bead. Tap anywhere to drop it into the spoke it points at.</p>
+        <div class="modes" role="radiogroup" aria-label="Game mode">
+          <button type="button" role="radio" data-mode="eclipse" aria-checked="true">Eclipse<small>two colors</small></button>
+          <button type="button" role="radio" data-mode="spectrum" aria-checked="false">Spectrum<small>classic</small></button>
+        </div>
+        <div id="rulesEclipse" class="ruleset">
+          <ul class="rules">
+            <li><svg class="glyph" viewBox="0 0 22 22"><circle cx="11" cy="11" r="8" fill="none" stroke="#ffc24d" stroke-width="3" stroke-dasharray="4 1.6"/></svg><span>A ring clears only when all twelve beads match: all sun or all moon.</span></li>
+            <li><svg class="glyph" viewBox="0 0 22 22"><rect x="1" y="7" width="6" height="8" rx="2" fill="#ffc24d"/><rect x="8" y="7" width="6" height="8" rx="2" fill="#8b9dff"/><rect x="15" y="7" width="6" height="8" rx="2" fill="#ffc24d"/></svg><span>Drop a bead to flip opposite beads trapped between it and its own color, around its ring and down its spoke.</span></li>
+            <li><svg class="glyph" viewBox="0 0 22 22"><path d="M11 2v12" stroke="#ff5d73" stroke-width="3" stroke-linecap="round"/><circle cx="11" cy="19" r="2" fill="#ff5d73"/></svg><span>A spoke that grows past the rim ends the game.</span></li>
+          </ul>
+          <p class="lede">A full ring of mixed colors locks until you flip it clean. Spoke flips can finish several rings at once for a double or triple. Every cleared ring reverses the hand.</p>
+        </div>
+        <div id="rulesSpectrum" class="ruleset" hidden>
+          <ul class="rules">
+            <li><svg class="glyph" viewBox="0 0 22 22"><circle cx="11" cy="11" r="8" fill="none" stroke="#d6ad64" stroke-width="3" stroke-dasharray="4 1.6"/></svg><span>Fill a whole ring with any colors and it clears. Everything outside falls inward.</span></li>
+            <li><svg class="glyph" viewBox="0 0 22 22"><rect x="7" y="1" width="8" height="6" rx="2" fill="#40d9a8"/><rect x="7" y="8" width="8" height="6" rx="2" fill="#40d9a8"/><rect x="7" y="15" width="8" height="6" rx="2" fill="#40d9a8"/></svg><span>Stack three of one color in a spoke and they pop.</span></li>
+            <li><svg class="glyph" viewBox="0 0 22 22"><path d="M11 2v12" stroke="#ff5d73" stroke-width="3" stroke-linecap="round"/><circle cx="11" cy="19" r="2" fill="#ff5d73"/></svg><span>A spoke that grows past the rim ends the game.</span></li>
+          </ul>
+          <p class="lede">Long same-color runs around a ring multiply its score. Every cleared ring reverses the hand.</p>
+        </div>
+        <p class="lede">Hold too long and the bead drops on its own.</p>
+        <button id="btnStart">Start · Space</button>
+      </div>
+    </div>
+
+    <div class="overlay" id="ovPause" hidden>
+      <div class="card"><h2>Paused</h2><p class="lede">Tap or press Space to resume.</p></div>
+    </div>
+
+    <div class="overlay" id="ovOver" hidden>
+      <div class="card">
+        <h2 id="overTitle">The dial overflowed</h2>
+        <div class="final">
+          <div><small>Score</small><b id="fScore">0</b></div>
+          <div><small>Rings</small><b id="fRings">0</b></div>
+          <div><small id="fChainLabel">Best chain</small><b id="fChain">0</b></div>
+        </div>
+        <p class="newbest" id="newBest" hidden>NEW BEST</p>
+        <button id="btnAgain">Spin again · Space</button>
+        <button class="ghost" id="btnMode">Change mode</button>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <span>Tap / Space drop · P pause</span>
+    <button class="ghost" id="btnMute" aria-pressed="false">Sound on</button>
+  </footer>
+</div>
+
+<script>
+(() => {
+const ROWS = 7, LANES = 12, TAU = Math.PI * 2, STEP = TAU / LANES;
+const SPECTRUM = ['#ff7d6b', '#ffc94d', '#40d9a8', '#6fa9ff', '#c58cff'];
+const SUN = '#ffc24d', MOON = '#8b9dff', ECLIPSE = [SUN, MOON];
+const BRASS = '#d6ad64', DIAL = '#141b44', NIGHT = '#0b1029', INK = '#eef0ff', DANGER = '#ff5d73';
+
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d'), stage = document.getElementById('stage');
+const $ = id => document.getElementById(id);
+const ui = { score: $('score'), level: $('level'), best: $('best') };
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+};
+
+let mode = store.get('spindrop-mode') === 'spectrum' ? 'spectrum' : 'eclipse';
+const bestOf = m => +store.get('spindrop-best-' + m) || (m === 'spectrum' ? +store.get('spindrop-best') || 0 : 0);
+const pal = () => mode === 'eclipse' ? ECLIPSE : SPECTRUM;
+
+let size = 400, dpr = 1;
+function resize() {
+  const r = stage.getBoundingClientRect();
+  size = Math.max(200, Math.floor(Math.min(r.width, r.height)));
+  dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  cv.width = size * dpr; cv.height = size * dpr;
+  cv.style.width = size + 'px'; cv.style.height = size + 'px';
+}
+new ResizeObserver(resize).observe(stage); resize();
+
+/* ---------- state ---------- */
+let S, particles = [], waves = [], popups = [], shake = 0;
+function colorCount(s) { return mode === 'eclipse' ? 2 : (s.level >= 5 ? 5 : 4); }
+function refillBag(s) {
+  const k = colorCount(s), bag = [];
+  const reps = mode === 'eclipse' ? 3 : 2;
+  for (let i = 0; i < k; i++) for (let r = 0; r < reps; r++) bag.push(i);
+  for (let i = bag.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [bag[i], bag[j]] = [bag[j], bag[i]]; }
+  s.bag.push(...bag);
+}
+function nextColor(s) { if (!s.bag.length) refillBag(s); return s.bag.shift(); }
+function fresh(demo) {
+  const s = { lanes: Array.from({ length: LANES }, () => []), angle: 0, dir: 1, held: 0, next: 0, heldT: 0,
+    bag: [], score: 0, level: 1, rings: 0, bestChain: 0, period: 3.2, running: false, over: false, paused: false, demo };
+  s.held = nextColor(s); s.next = nextColor(s);
+  if (demo) {
+    const h = [3, 2, 4, 1, 2, 3, 0, 2, 3, 1, 2, 4], k = mode === 'eclipse' ? 2 : 4;
+    s.lanes.forEach((ln, i) => { for (let d = 0; d < h[i]; d++) ln.push({ c: mode === 'eclipse' ? ((i >> 1) + d) % 2 : (i * 3 + d * 2 + (i > 5 ? 1 : 0)) % k, vd: d, flash: 0 }); });
+  }
+  return s;
+}
+
+const laneAt = a => ((Math.round(a / STEP) % LANES) + LANES) % LANES;
+function levelStep() { return mode === 'eclipse' ? 3 : 4; }
+function setLevel() {
+  const l = 1 + Math.floor(S.rings / levelStep());
+  if (l !== S.level) { S.level = l; popup('LEVEL ' + l, BRASS, 1.1); sfx('level'); }
+  S.period = Math.max(1.1, 3.2 * Math.pow(0.9, S.level - 1));
+  ui.level.textContent = S.level;
+}
+
+/* ---------- Eclipse: Othello-style flips ---------- */
+// Returns the beads that would flip if a bead of color `me` sat at (lane, d).
+function flipsFor(lane, d, me) {
+  const out = new Set();
+  for (const step of [1, -1]) {
+    const run = [];
+    let capped = false;
+    for (let k = 1; k < LANES; k++) {
+      const b = S.lanes[(lane + step * k + LANES * 2) % LANES][d];
+      if (!b) break;
+      if (b.c === me) { capped = true; break; }
+      run.push(b);
+    }
+    if (capped) run.forEach(b => out.add(b));
+  }
+  const run = [];
+  for (let dd = d - 1; dd >= 0; dd--) {
+    const b = S.lanes[lane][dd];
+    if (b.c === me) { run.forEach(x => out.add(x)); break; }
+    run.push(b);
+  }
+  return [...out];
+}
+
+/* ---------- core rules ---------- */
+function drop() {
+  const lane = laneAt(S.angle), d = S.lanes[lane].length;
+  S.lanes[lane].push({ c: S.held, vd: ROWS + 1.3, flash: 1 });
+  S.score += 1;
+  sfx('place', lane);
+  if (mode === 'eclipse') resolveEclipse(lane, d); else resolveSpectrum();
+  S.held = S.next; S.next = nextColor(S); S.heldT = 0;
+  if (S.lanes.some(l => l.length > ROWS)) gameOver();
+  ui.score.textContent = S.score;
+}
+
+function resolveEclipse(lane, d) {
+  const me = S.held, flips = flipsFor(lane, d, me);
+  if (flips.length) {
+    flips.forEach(b => { b.c = me; b.flash = .9; b.flip = 1; });
+    S.lanes.forEach((l, i) => l.forEach((b, dd) => { if (b.flip === 1) { burst(i, dd, ECLIPSE[me], 3); b.flip = .99; } }));
+    const pts = 10 * flips.length * S.level;
+    S.score += pts;
+    if (flips.length >= 3) popup('FLIP ×' + flips.length, ECLIPSE[me], .8, '+' + pts);
+    sfx('flip', flips.length);
+  }
+  const minLen = Math.min(...S.lanes.map(l => l.length));
+  const clear = [];
+  for (let dd = 0; dd < minLen; dd++) {
+    const c0 = S.lanes[0][dd].c;
+    if (S.lanes.every(l => l[dd].c === c0)) clear.push(dd);
+  }
+  if (!clear.length) return;
+  const n = clear.length, pts = 300 * n * n * S.level;
+  S.score += pts;
+  let col = 0;
+  for (let k = n - 1; k >= 0; k--) {
+    const dd = clear[k];
+    col = S.lanes[0][dd].c;
+    S.lanes.forEach((l, i) => { burst(i, dd, ECLIPSE[col], 7); l.splice(dd, 1); });
+    wave(dd, ECLIPSE[col]);
+    S.rings++; S.dir *= -1;
+  }
+  const name = ['', '', 'DOUBLE ', 'TRIPLE ', 'QUAD '][n] ?? n + '× ';
+  popup(name + (n > 1 ? 'ECLIPSE' : col === 0 ? 'SUN RING' : 'MOON RING'), n > 1 ? INK : ECLIPSE[col], 1 + n * .12, '+' + pts);
+  shake = Math.max(shake, 6 + n * 4);
+  sfx('ring', n);
+  S.bestChain = Math.max(S.bestChain, n);
+  setLevel();
+}
+
+function longestRun(cols) {
+  if (cols.every(c => c === cols[0])) return cols.length;
+  const start = cols.findIndex((c, i) => c !== cols[(i + cols.length - 1) % cols.length]);
+  let bestRun = 1, run = 1;
+  for (let k = 1; k < cols.length; k++) {
+    const a = cols[(start + k) % cols.length], b = cols[(start + k - 1) % cols.length];
+    run = a === b ? run + 1 : 1; bestRun = Math.max(bestRun, run);
+  }
+  return bestRun;
+}
+function harmony(run) { return run >= 12 ? 6 : run >= 8 ? 3 : run >= 5 ? 2 : 1; }
+function modeColor(cols) { const n = {}; cols.forEach(c => n[c] = (n[c] || 0) + 1); return +Object.keys(n).sort((a, b) => n[b] - n[a])[0]; }
+
+function resolveSpectrum() {
+  let chain = 0;
+  for (let guard = 0; guard < 40; guard++) {
+    let found = false;
+    const minLen = Math.min(...S.lanes.map(l => l.length));
+    if (minLen > 0) {
+      chain++; found = true;
+      for (let d = minLen - 1; d >= 0; d--) {
+        const cols = S.lanes.map(l => l[d].c);
+        const run = longestRun(cols), h = harmony(run);
+        const pts = 200 * h * chain * S.level;
+        S.score += pts;
+        S.lanes.forEach((l, i) => { burst(i, d, SPECTRUM[l[d].c], 7); l.splice(d, 1); });
+        wave(d, h > 1 ? SPECTRUM[cols[0]] : BRASS);
+        S.rings++; S.dir *= -1;
+        const label = run >= 12 ? 'HALO ×6' : h > 1 ? 'RING ×' + h : 'RING';
+        popup(label + (chain > 1 ? '  CHAIN ' + chain : ''), h > 1 ? SPECTRUM[modeColor(cols)] : INK, 1 + h * .08, '+' + pts);
+        shake = Math.max(shake, 6 + h * 2);
+      }
+      sfx('ring', chain);
+    }
+    let popped = 0, popCol = 0;
+    S.lanes.forEach((l, i) => {
+      const kill = new Set();
+      let s0 = 0;
+      for (let d = 1; d <= l.length; d++) {
+        if (d === l.length || l[d].c !== l[s0].c) {
+          if (d - s0 >= 3) for (let k = s0; k < d; k++) kill.add(k);
+          s0 = d;
+        }
+      }
+      if (kill.size) {
+        popCol = l[[...kill][0]].c;
+        [...kill].sort((a, b) => b - a).forEach(d => { burst(i, d, SPECTRUM[l[d].c], 5); l.splice(d, 1); });
+        popped += kill.size;
+      }
+    });
+    if (popped) {
+      if (!found) chain++;
+      found = true;
+      const pts = 30 * popped * chain * S.level;
+      S.score += pts;
+      popup(chain > 1 ? 'POP  CHAIN ' + chain : 'POP', SPECTRUM[popCol], .8, '+' + pts);
+      sfx('pop', chain);
+      shake = Math.max(shake, 3);
+    }
+    if (!found) break;
+  }
+  S.bestChain = Math.max(S.bestChain, chain);
+  setLevel();
+}
+
+/* ---------- flow ---------- */
+const ov = { start: $('ovStart'), pause: $('ovPause'), over: $('ovOver') };
+let overAt = 0;
+function applyMode(m) {
+  mode = m; store.set('spindrop-mode', m);
+  document.querySelectorAll('.modes button').forEach(b => b.setAttribute('aria-checked', b.dataset.mode === m));
+  $('rulesEclipse').hidden = m !== 'eclipse'; $('rulesSpectrum').hidden = m !== 'spectrum';
+  $('modeTag').textContent = m === 'eclipse' ? 'Eclipse' : 'Spectrum';
+  ui.best.textContent = bestOf(m);
+  $('fChainLabel').textContent = m === 'eclipse' ? 'Best multi' : 'Best chain';
+  if (!S || !S.running) { S = fresh(true); ui.level.textContent = 1; ui.score.textContent = 0; }
+}
+function start() {
+  audioInit();
+  S = fresh(false); S.running = true; particles = []; waves = []; popups = [];
+  setLevel(); ui.score.textContent = 0;
+  ov.start.hidden = true; ov.over.hidden = true; ov.pause.hidden = true;
+}
+function gameOver() {
+  S.over = true; S.running = false; overAt = performance.now();
+  sfx('over'); shake = 14;
+  const nb = S.score > bestOf(mode);
+  if (nb) { store.set('spindrop-best-' + mode, S.score); ui.best.textContent = S.score; }
+  $('fScore').textContent = S.score; $('fRings').textContent = S.rings; $('fChain').textContent = S.bestChain;
+  $('newBest').hidden = !nb;
+  setTimeout(() => { ov.over.hidden = false; }, 700);
+}
+function setPaused(p) { if (!S.running) return; S.paused = p; ov.pause.hidden = !p; }
+function showModes() { ov.over.hidden = true; S = fresh(true); applyMode(mode); ov.start.hidden = false; }
+
+function act() {
+  if (!ov.start.hidden) return start();
+  if (S.over) { if (performance.now() - overAt > 900) start(); return; }
+  if (S.paused) return setPaused(false);
+  if (S.running) drop();
+}
+stage.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; e.preventDefault(); act(); });
+$('btnStart').addEventListener('click', start);
+$('btnAgain').addEventListener('click', start);
+$('btnMode').addEventListener('click', showModes);
+document.querySelectorAll('.modes button').forEach(b => b.addEventListener('click', () => applyMode(b.dataset.mode)));
+addEventListener('keydown', e => {
+  if (e.code === 'Space' || e.code === 'Enter') {
+    if (e.target.closest && e.target.closest('button') && e.code === 'Enter') return;
+    e.preventDefault(); if (!e.repeat) act();
+  } else if (e.code === 'KeyP' || e.code === 'Escape') setPaused(!S.paused);
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden && S.running && !S.paused) setPaused(true); });
+
+/* ---------- fx ---------- */
+function geo() {
+  const c = size / 2, Rr = size * .405, R0 = size * .1;
+  return { c, Rr, R0, t: (Rr - R0) / ROWS, tip: size * .468 };
+}
+function polar(a, r) { const g = geo(); return [g.c + Math.sin(a) * r, g.c - Math.cos(a) * r]; }
+function burst(lane, depth, col, n) {
+  if (reduce) n = Math.min(n, 2);
+  const g = geo(), r = g.R0 + (depth + .5) * g.t;
+  for (let k = 0; k < n; k++) {
+    const a = lane * STEP + (Math.random() - .5) * STEP * .8, [x, y] = polar(a, r);
+    const sp = 60 + Math.random() * 160, da = a + (Math.random() - .5) * 1.2;
+    particles.push({ x, y, vx: Math.sin(da) * sp, vy: -Math.cos(da) * sp, life: 1, col, r: 2 + Math.random() * 3 });
+  }
+}
+function wave(depth, col) { const g = geo(); waves.push({ r: g.R0 + (depth + .5) * g.t, life: 1, col }); }
+function popup(text, col, scale = 1, sub = '') { popups.push({ text, sub, col, life: 1, scale }); if (popups.length > 3) popups.shift(); }
+
+/* ---------- audio ---------- */
+let AC = null, muted = false;
+function audioInit() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } AC?.resume?.(); }
+const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26];
+function tone(semi, dur = .12, type = 'sine', vol = .12, when = 0) {
+  if (!AC || muted) return;
+  const t0 = AC.currentTime + when, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.value = 220 * Math.pow(2, semi / 12);
+  g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + .01); g.gain.exponentialRampToValueAtTime(.0008, t0 + dur);
+  o.connect(g).connect(AC.destination); o.start(t0); o.stop(t0 + dur + .02);
+}
+function sfx(kind, n = 0) {
+  if (kind === 'place') tone(12 + SCALE[n], .16, 'triangle', .09);
+  else if (kind === 'flip') for (let i = 0; i < Math.min(n, 6); i++) tone(24 + SCALE[i], .08, 'sine', .05, .04 + i * .035);
+  else if (kind === 'pop') { tone(24 + n * 2, .1, 'square', .04); tone(31 + n * 2, .14, 'triangle', .07, .05); }
+  else if (kind === 'ring') [0, 4, 7, 12, 16].forEach((s, i) => tone(12 + s + (n - 1) * 5, .3, 'triangle', .08, i * .055));
+  else if (kind === 'level') [0, 7, 12, 19].forEach((s, i) => tone(19 + s, .25, 'sine', .07, i * .08));
+  else if (kind === 'over') [12, 7, 3, 0, -5].forEach((s, i) => tone(s, .4, 'sawtooth', .04, i * .12));
+}
+$('btnMute').addEventListener('click', e => {
+  muted = !muted; e.currentTarget.textContent = muted ? 'Sound off' : 'Sound on';
+  e.currentTarget.setAttribute('aria-pressed', muted);
+});
+
+/* ---------- render ---------- */
+function sector(g, lane, d, inset) {
+  const a0 = lane * STEP - STEP / 2, a1 = a0 + STEP, gapA = .035;
+  const ri = g.R0 + d * g.t + inset, ro = g.R0 + (d + 1) * g.t - inset;
+  ctx.beginPath();
+  ctx.arc(g.c, g.c, ro, a0 + gapA - Math.PI / 2, a1 - gapA - Math.PI / 2);
+  ctx.arc(g.c, g.c, Math.max(1, ri), a1 - gapA - Math.PI / 2, a0 + gapA - Math.PI / 2, true);
+  ctx.closePath();
+}
+function hexA(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${n >> 16},${n >> 8 & 255},${n & 255},${a})`;
+}
+
+let last = performance.now(), clock = 0;
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now; clock += dt;
+  const g = geo(), P = pal();
+
+  if (S.running && !S.paused && !S.over) {
+    S.angle += S.dir * TAU * dt / S.period;
+    S.heldT += dt;
+    if (S.heldT >= S.period) drop();
+  } else if (S.demo) S.angle += TAU * dt / 5;
+  S.lanes.forEach(l => l.forEach((b, d) => { b.vd += (d - b.vd) * Math.min(1, dt * 16); b.flash = Math.max(0, b.flash - dt * 3); }));
+  particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .96; p.vy *= .96; p.life -= dt * 1.4; });
+  particles = particles.filter(p => p.life > 0);
+  waves.forEach(w => { w.r += dt * size * .5; w.life -= dt * 1.6; }); waves = waves.filter(w => w.life > 0);
+  popups.forEach(p => p.life -= dt * .7); popups = popups.filter(p => p.life > 0);
+  shake = Math.max(0, shake - dt * 30);
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = NIGHT; ctx.fillRect(0, 0, size, size);
+  if (shake && !reduce) ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
+
+  // dial
+  const grad = ctx.createRadialGradient(g.c, g.c, g.R0, g.c, g.c, g.Rr + g.t * .6);
+  grad.addColorStop(0, '#1a2257'); grad.addColorStop(1, DIAL);
+  ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(g.c, g.c, g.Rr + g.t * .55, 0, TAU); ctx.fill();
+  ctx.strokeStyle = hexA(BRASS, .55); ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(g.c, g.c, g.Rr + g.t * .55, 0, TAU); ctx.stroke();
+
+  ctx.lineWidth = 1;
+  for (let d = 0; d <= ROWS; d++) {
+    ctx.strokeStyle = d === ROWS ? hexA(BRASS, .5) : 'rgba(142,149,200,.10)';
+    ctx.beginPath(); ctx.arc(g.c, g.c, g.R0 + d * g.t, 0, TAU); ctx.stroke();
+  }
+  for (let m = 0; m < 60; m++) {
+    const a = m * TAU / 60, major = m % 5 === 0;
+    const [x0, y0] = polar(a, g.Rr + g.t * (major ? .12 : .25)), [x1, y1] = polar(a, g.Rr + g.t * .45);
+    ctx.strokeStyle = hexA(BRASS, major ? .9 : .35); ctx.lineWidth = major ? 2 : 1;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+  }
+
+  const lane = laneAt(S.angle), live = S.running && !S.over;
+  if (live || S.demo) {
+    for (let d = 0; d < ROWS; d++) { sector(g, lane, d, 1); ctx.fillStyle = 'rgba(214,173,100,.06)'; ctx.fill(); }
+  }
+  S.lanes.forEach((l, i) => {
+    if (l.length >= ROWS - 1 && !S.over) {
+      const pulse = .25 + .25 * Math.sin(clock * (l.length >= ROWS ? 10 : 5));
+      sector(g, i, ROWS - 1, 1); ctx.strokeStyle = hexA(DANGER, l.length >= ROWS ? .4 + pulse : pulse); ctx.lineWidth = 2; ctx.stroke();
+    }
+  });
+
+  // beads
+  S.lanes.forEach((l, i) => l.forEach(b => {
+    sector(g, i, b.vd, g.t * .07);
+    ctx.fillStyle = P[b.c] || INK; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = 1; ctx.stroke();
+    if (b.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${b.flash * .7})`; ctx.fill(); }
+  }));
+
+  // Eclipse: mark locked rings (full but mixed)
+  if (mode === 'eclipse') {
+    const minLen = Math.min(...S.lanes.map(l => l.length));
+    for (let d = 0; d < minLen; d++) {
+      const c0 = S.lanes[0][d].c;
+      if (!S.lanes.every(l => l[d].c === c0)) {
+        ctx.setLineDash([2, 5]); ctx.strokeStyle = hexA(DANGER, .75); ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(g.c, g.c, g.R0 + (d + .5) * g.t, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+      }
+    }
+  }
+  if (S.over) S.lanes.forEach((l, i) => { if (l.length > ROWS) { sector(g, i, ROWS, g.t * .07); ctx.fillStyle = DANGER; ctx.fill(); } });
+
+  // ghost + flip preview
+  if (live) {
+    const d = S.lanes[lane].length, hc = P[S.held];
+    if (d <= ROWS) {
+      sector(g, lane, d, g.t * .1);
+      ctx.setLineDash([4, 3]); ctx.strokeStyle = hc; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = hexA(hc, .18); ctx.fill();
+      if (mode === 'eclipse') {
+        const f = new Set(flipsFor(lane, d, S.held)), a = .55 + .35 * Math.sin(clock * 12);
+        S.lanes.forEach((l, i) => l.forEach(b => {
+          if (!f.has(b)) return;
+          sector(g, i, b.vd, g.t * .2);
+          ctx.fillStyle = hexA(hc, a); ctx.fill();
+        }));
+      }
+    }
+  }
+
+  waves.forEach(w => { ctx.strokeStyle = hexA(w.col, w.life * .8); ctx.lineWidth = 3 + 6 * w.life; ctx.beginPath(); ctx.arc(g.c, g.c, w.r, 0, TAU); ctx.stroke(); });
+
+  // hand
+  const [hx, hy] = polar(S.angle, g.tip), [bx, by] = polar(S.angle + Math.PI, g.R0 * .6);
+  ctx.strokeStyle = hexA(BRASS, .7); ctx.lineWidth = 2; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(hx, hy); ctx.stroke();
+  const br = g.t * .42;
+  if (!S.over) {
+    ctx.fillStyle = P[S.held]; ctx.beginPath(); ctx.arc(hx, hy, br, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.beginPath(); ctx.arc(hx - br * .3, hy - br * .3, br * .3, 0, TAU); ctx.fill();
+    if (live) {
+      const f = S.heldT / S.period;
+      ctx.strokeStyle = f > .75 ? DANGER : INK; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(hx, hy, br + 4, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - f)); ctx.stroke();
+    }
+  }
+
+  // core shows next bead
+  const nc = P[S.next];
+  const cg = ctx.createRadialGradient(g.c, g.c, 0, g.c, g.c, g.R0 * 1.4);
+  cg.addColorStop(0, hexA(nc, .55)); cg.addColorStop(1, hexA(nc, 0));
+  ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(g.c, g.c, g.R0 * 1.4, 0, TAU); ctx.fill();
+  ctx.fillStyle = DIAL; ctx.beginPath(); ctx.arc(g.c, g.c, g.R0 * .82, 0, TAU); ctx.fill();
+  ctx.fillStyle = nc; ctx.beginPath(); ctx.arc(g.c, g.c, g.R0 * .5, 0, TAU); ctx.fill();
+  ctx.strokeStyle = hexA(BRASS, .8); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(g.c, g.c, g.R0 * .82, 0, TAU); ctx.stroke();
+  ctx.fillStyle = 'rgba(238,240,255,.7)'; ctx.font = `600 ${Math.max(8, size * .02)}px "IBM Plex Mono", monospace`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('NEXT', g.c, g.c + g.R0 * .66);
+
+  particles.forEach(p => { ctx.fillStyle = hexA(p.col, Math.min(1, p.life * 1.3)); ctx.beginPath(); ctx.arc(p.x, p.y, p.r * p.life + .5, 0, TAU); ctx.fill(); });
+
+  popups.forEach((p, k) => {
+    const y = size * .2 - (1 - p.life) * size * .06 + k * size * .055, a = Math.min(1, p.life * 2);
+    ctx.globalAlpha = a; ctx.fillStyle = p.col;
+    ctx.font = `800 ${size * .045 * p.scale}px Unbounded, "Arial Black", sans-serif`;
+    ctx.fillText(p.text, g.c, y);
+    if (p.sub) { ctx.fillStyle = INK; ctx.font = `600 ${size * .03}px "IBM Plex Mono", monospace`; ctx.fillText(p.sub, g.c, y + size * .04); }
+    ctx.globalAlpha = 1;
+  });
+
+  requestAnimationFrame(frame);
+}
+
+applyMode(mode);
+requestAnimationFrame(frame);
+})();
+</script>
+
+</body></html>

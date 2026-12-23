@@ -1,0 +1,2458 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Creature Evolution Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one-screen lab bench. Big specimen stage on the left, instrument column on the right; stacks on phones. */
+:root{
+  --bg:#E8ECE6; --panel:#F6F8F3; --stage:#F0F3EC; --ink:#15211D; --muted:#5B6A64; --line:#CBD4CD;
+  --accent:#2343C4; --accent-ink:#FFFFFF; --soft:#DCE2EC;
+  --bone:#22302B; --joint:#E9A23B; --contract:#D0413A; --extend:#2A8BB5;
+  --ground:#C7D1C1; --ground-line:#7F8F82; --ghost:#3D4D47; --ball:#7A4BB0; --spring:#2F8A5B;
+  --slime:#4FB57F; --slimeline:#1C6A45; --isl0:#3FA772; --isl1:#D08A1E; --isl2:#8458C9; --isl3:#2F7BD0; --slimeko:#A3ADA8; --shadow:#1E2B26; --eye:#FFFFFF; --pupil:#121A16;
+  --f-display:"Unbounded", "Arial Black", system-ui, sans-serif;
+  --f-body:"Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono:"JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --r:10px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0F1518; --panel:#151D21; --stage:#11191C; --ink:#E1E8E4; --muted:#8D9C96; --line:#26343A;
+    --accent:#8197FF; --accent-ink:#0D1330; --soft:#1E2840;
+    --bone:#D9E2DD; --joint:#F0B04F; --contract:#F06A5E; --extend:#4FB3DD;
+    --ground:#1C2824; --ground-line:#4F6159; --ghost:#9AAAA4; --ball:#B58AE8; --spring:#62C98C;
+    --slime:#3DA56E; --slimeline:#A6EBC5; --isl0:#4FBF85; --isl1:#E6A445; --isl2:#A98BE8; --isl3:#5C9EEA; --slimeko:#5B6661; --shadow:#000000; --eye:#EEF3EF; --pupil:#0B100D;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0F1518; --panel:#151D21; --stage:#11191C; --ink:#E1E8E4; --muted:#8D9C96; --line:#26343A;
+  --accent:#8197FF; --accent-ink:#0D1330; --soft:#1E2840;
+  --bone:#D9E2DD; --joint:#F0B04F; --contract:#F06A5E; --extend:#4FB3DD;
+  --ground:#1C2824; --ground-line:#4F6159; --ghost:#9AAAA4; --ball:#B58AE8; --spring:#62C98C;
+    --slime:#3DA56E; --slimeline:#A6EBC5; --isl0:#4FBF85; --isl1:#E6A445; --isl2:#A98BE8; --isl3:#5C9EEA; --slimeko:#5B6661; --shadow:#000000; --eye:#EEF3EF; --pupil:#0B100D;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.45}
+*{box-sizing:border-box}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr);gap:12px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:10px 14px}
+header{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto;min-width:0}
+.brand h1{font-family:var(--f-display);font-weight:700;font-size:17px;letter-spacing:-.01em;margin:0;white-space:nowrap}
+.brand svg{flex:none}
+.tabs{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px}
+.tabs button{border:0;background:none;padding:6px 16px;border-radius:999px;cursor:pointer;font-weight:600;color:var(--muted)}
+.tabs button[aria-selected="true"]{background:var(--ink);color:var(--bg)}
+.status{font-family:var(--f-mono);font-size:12px;color:var(--muted);white-space:nowrap}
+
+.mode{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px;min-height:0}
+.stage{position:relative;min-height:0;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--stage)}
+.stage canvas{display:block;width:100%;flex:1;min-height:0;touch-action:none}
+.side{min-height:0;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);display:flex;flex-direction:column}
+.sec{padding:14px 16px;display:flex;flex-direction:column;gap:10px;border-bottom:1px solid var(--line)}
+.sec:last-child{border-bottom:0}
+.eyebrow{font-family:var(--f-mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.sec h2{margin:0;font-size:13px;font-weight:600;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.sec h2 .eyebrow{font-weight:400}
+.note{font-size:12.5px;color:var(--muted);margin:0}
+.note b{color:var(--ink);font-weight:600}
+
+.btn{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:7px 12px;cursor:pointer;font-weight:500;display:inline-flex;align-items:center;gap:6px;justify-content:center}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.small{padding:4px 9px;font-size:12.5px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grow{flex:1}
+
+/* toolbar on the editor stage */
+.toolbar{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}
+.toolbar>*{pointer-events:auto}
+.tool{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 10px;cursor:pointer;display:inline-flex;gap:7px;align-items:center;font-weight:500}
+.tool kbd{font-family:var(--f-mono);font-size:10.5px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+.tool[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tool[aria-pressed="true"] kbd{color:var(--bg);border-color:var(--bg)}
+.toolbar .sep{width:1px;background:var(--line);margin:2px 2px}
+.hint{position:absolute;left:10px;bottom:10px;right:10px;font-size:12.5px;color:var(--muted);pointer-events:none}
+.hint b{color:var(--ink)}
+
+/* simulation HUD */
+.hud{position:absolute;top:10px;left:12px;right:12px;display:flex;gap:22px;align-items:flex-end;flex-wrap:wrap;pointer-events:none}
+.hud b{font-family:var(--f-display);font-weight:700;font-size:26px;line-height:1;display:block;font-variant-numeric:tabular-nums}
+.hud .lead b{color:var(--accent)}
+.hud .sub{display:block;margin-top:4px;font-family:var(--f-mono);font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.hud .sub.ko{color:var(--contract)}
+.hud .clock{display:flex;flex-direction:column;gap:5px;min-width:140px}
+.bar{height:5px;border-radius:3px;background:var(--line);overflow:hidden;width:150px}
+.bar i{display:block;height:100%;background:var(--ink);width:0}
+.hud .t{font-family:var(--f-mono);font-size:12px;font-variant-numeric:tabular-nums}
+.follow{font-family:var(--f-mono);font-size:11.5px;color:var(--muted)}
+.replay{position:absolute;top:74px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:999px;padding:6px 8px 6px 16px;display:flex;gap:12px;align-items:center;font-size:13px;white-space:nowrap;max-width:calc(100% - 24px)}
+.replay button{border:0;background:var(--bg);color:var(--ink);border-radius:999px;padding:4px 12px;cursor:pointer;font-weight:600}
+.replay span{overflow:hidden;text-overflow:ellipsis}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px;border-top:1px solid var(--line);background:var(--panel)}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:var(--bg);padding:6px 10px;cursor:pointer;font-family:var(--f-mono);font-size:12px;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.toggle{display:inline-flex;gap:6px;align-items:center;font-size:13px;cursor:pointer;user-select:none}
+.toggle input{accent-color:var(--accent);width:15px;height:15px}
+.isl-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:middle}
+.viewset{display:inline-flex;gap:12px;flex-wrap:wrap;padding-left:10px;border-left:1px solid var(--line)}
+.playbtn{width:36px;height:32px;padding:0}
+
+/* forms */
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field.full{grid-column:1/-1}
+.field label{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:6px}
+.field label .tag{font-family:var(--f-mono);font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);opacity:.8}
+.field input[type=number],.field select,.field input[type=text]{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:7px;padding:6px 8px}
+.field input[type=range]{width:100%;accent-color:var(--accent)}
+.field output{font-family:var(--f-mono);font-size:12px;color:var(--ink)}
+.chartwrap{position:relative}
+#chart{width:100%;height:170px;display:block;cursor:crosshair}
+#brain{width:100%;display:block}
+.readout{font-family:var(--f-mono);font-size:11.5px;color:var(--muted);min-height:1.4em;font-variant-numeric:tabular-nums}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.list{display:flex;flex-direction:column;gap:6px}
+.item{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:6px 6px 6px 10px;background:var(--bg)}
+.item .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.item .meta{font-family:var(--f-mono);font-size:11px;color:var(--muted)}
+.presets{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.preset{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:6px 8px 8px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:1px;min-width:0}
+.preset canvas{width:100%;height:auto;aspect-ratio:300/120;display:block;margin-bottom:4px;border-radius:5px;background:var(--stage)}
+.preset .chip{align-self:flex-start;margin-top:4px;font-family:var(--f-mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--accent);border:1px solid var(--line);border-radius:999px;padding:1px 7px}
+.preset-group{display:flex;flex-direction:column;gap:6px}
+.preset:hover{border-color:var(--muted)}
+.preset b{font-weight:600}
+.preset span{font-size:11.5px;color:var(--muted)}
+.counts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;text-align:center}
+.counts div{border:1px solid var(--line);border-radius:8px;padding:6px 4px;background:var(--bg)}
+.counts b{display:block;font-family:var(--f-display);font-size:16px;font-variant-numeric:tabular-nums}
+.counts span{font-size:11px;color:var(--muted)}
+.msg{font-size:12.5px;padding:7px 10px;border-radius:7px;background:var(--soft)}
+.msg.warn{background:color-mix(in srgb,var(--contract) 14%,transparent)}
+.confirm{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--contract);border-radius:8px}
+.credit{font-size:11.5px;color:var(--muted)}
+
+.overlay{position:fixed;inset:0;background:color-mix(in srgb,var(--ink) 40%,transparent);display:grid;place-items:center;padding:16px;z-index:20}
+.dialog{background:var(--panel);border:1px solid var(--line);border-radius:12px;width:min(560px,100%);padding:18px;display:flex;flex-direction:column;gap:10px}
+.dialog h3{margin:0;font-family:var(--f-display);font-size:15px;font-weight:500}
+.dialog textarea{width:100%;height:220px;font-family:var(--f-mono);font-size:11px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;resize:vertical;color:var(--ink)}
+
+/* ---- Play: derby + challenges ---- */
+.mode-play{display:flex;flex-direction:column;gap:10px;min-height:0}
+.mode-play>.mode{flex:1}
+.playbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.coin{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--joint);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--ink) 22%,transparent);vertical-align:-1px;margin-right:6px}
+.wallet-chip{font-family:var(--f-mono);font-size:13px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px;white-space:nowrap}
+.wallet-chip b{font-family:var(--f-display);font-size:15px;margin-right:4px;font-variant-numeric:tabular-nums}
+.derby-hud{position:absolute;top:10px;left:12px;right:12px;display:flex;gap:18px;align-items:flex-end;pointer-events:none}
+.derby-hud b{font-family:var(--f-display);font-size:20px;display:block;line-height:1.1}
+.derby-hud .sub{font-family:var(--f-mono);font-size:11.5px;color:var(--muted)}
+.commentary{position:absolute;left:12px;right:12px;bottom:58px;display:flex;flex-direction:column;gap:3px;pointer-events:none;align-items:flex-start}
+.commentary span{background:color-mix(in srgb,var(--panel) 88%,transparent);border:1px solid var(--line);border-radius:6px;padding:3px 9px;font-size:13px;font-weight:500}
+.commentary span:not(:last-child){opacity:.55;font-weight:400}
+.racers{display:flex;flex-direction:column;gap:6px}
+.racer{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:8px;align-items:center;border:1px solid var(--line);border-left:4px solid var(--rc);border-radius:8px;padding:5px 6px 5px 6px;background:var(--bg)}
+.racer canvas{width:58px;height:auto;aspect-ratio:300/120;border-radius:4px;background:var(--stage);display:block}
+.racer .ri{min-width:0;display:flex;flex-direction:column}
+.racer .ri b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.racer .ri span{font-size:11.5px;color:var(--muted);font-family:var(--f-mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.racer .ri span.badge{color:var(--accent-ink);font-size:9.5px;overflow:visible}
+.racer .ob{display:flex;gap:4px}
+.oddbtn{border:1px solid var(--line);background:var(--panel);border-radius:7px;padding:3px 7px;cursor:pointer;display:flex;flex-direction:column;align-items:center;min-width:52px;font-size:10.5px;color:var(--muted);line-height:1.2}
+.oddbtn b{font-family:var(--f-mono);font-size:13px;color:var(--ink);font-variant-numeric:tabular-nums}
+.oddbtn:hover:not(:disabled){border-color:var(--accent)}
+.oddbtn:disabled{opacity:.5;cursor:default}
+.oddbtn.has{border-color:var(--accent);background:var(--soft)}
+.bet{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:5px 6px 5px 10px;background:var(--bg);font-size:13px}
+.bet .grow{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bet .meta{font-family:var(--f-mono);font-size:11.5px;color:var(--muted);white-space:nowrap}
+.res{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:6px;align-items:center;font-size:13px;padding:4px 0;border-bottom:1px solid var(--line)}
+.res:last-child{border-bottom:0}
+.res .pl{font-family:var(--f-display);font-size:14px}
+.res .tm{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+.racer.mine{box-shadow:0 0 0 2px var(--accent)}
+.badge{font-family:var(--f-mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--accent-ink);background:var(--accent);border-radius:999px;padding:0 6px;margin-left:6px;vertical-align:1px}
+.own-act{display:flex;gap:6px;flex-wrap:wrap}
+.win-amt{color:var(--accent);font-weight:600}
+#chal-view{overflow:auto;min-height:0;display:flex;flex-direction:column;gap:12px}
+.chal-intro h2{margin:0 0 4px;font-family:var(--f-display);font-weight:500;font-size:18px}
+.chal-intro .note{max-width:65ch}
+.chal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.chal{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.chal.locked{opacity:.55}
+.chal .num{font-family:var(--f-mono);font-size:11px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.chal h3{margin:0;font-size:15px;font-weight:600}
+.chal .goal{font-size:13.5px}
+.chal .chips{display:flex;gap:5px;flex-wrap:wrap}
+.chip{font-family:var(--f-mono);font-size:10.5px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--muted);white-space:nowrap}
+.stars{font-size:16px;letter-spacing:2px;color:var(--joint)}
+.stars .off{color:var(--line)}
+.chal .row{margin-top:auto}
+.chal-hud{position:absolute;left:12px;top:78px;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--joint);border-radius:8px;padding:7px 10px;display:flex;flex-direction:column;gap:4px;min-width:220px;max-width:min(320px,calc(100% - 24px))}
+.chal-hud b{font-size:13px}
+.chal-hud .bar{width:100%}
+.chal-hud .bar i{background:var(--joint)}
+.chal-hud .meta{font-family:var(--f-mono);font-size:11px;color:var(--muted);display:flex;justify-content:space-between;gap:8px}
+.chal-hud button{align-self:flex-start;border:0;background:none;padding:0;color:var(--muted);text-decoration:underline;cursor:pointer;font-size:11.5px}
+.chal-result{position:absolute;inset:0;display:grid;place-items:center;background:color-mix(in srgb,var(--stage) 70%,transparent);padding:16px}
+.chal-result .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;display:flex;flex-direction:column;gap:10px;max-width:380px;width:100%;text-align:center;align-items:center}
+.chal-result h3{margin:0;font-family:var(--f-display);font-weight:500;font-size:19px}
+.chal-result .stars{font-size:28px}
+.chal-sec{border-left:4px solid var(--joint)}
+@media (max-width:880px){
+  html,body{height:auto}
+  .app{height:auto}
+  .mode{grid-template-columns:minmax(0,1fr)}
+  .stage{height:62vh;min-height:360px}
+  .side{overflow:visible}
+  .hud b{font-size:20px}
+  .hud{gap:14px}
+  .tool kbd{display:none}
+  .mode-play{height:auto}
+}
+@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto}}
+</style>
+
+<div class="app">
+  <header>
+    <div class="brand">
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
+        <line x1="5" y1="24" x2="13" y2="9" stroke="var(--bone)" stroke-width="3.2" stroke-linecap="round"/>
+        <line x1="13" y1="9" x2="25" y2="22" stroke="var(--bone)" stroke-width="3.2" stroke-linecap="round"/>
+        <line x1="9" y1="16.5" x2="19" y2="15.5" stroke="var(--contract)" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="5" cy="24" r="3" fill="var(--joint)"/><circle cx="13" cy="9" r="3" fill="var(--joint)"/><circle cx="25" cy="22" r="3" fill="var(--joint)"/>
+      </svg>
+      <h1>Creature Evolution Lab</h1>
+    </div>
+    <div class="tabs" role="tablist">
+      <button id="tab-build" role="tab" aria-selected="false">Build</button>
+      <button id="tab-evolve" role="tab" aria-selected="true">Evolve</button>
+      <button id="tab-play" role="tab" aria-selected="false">Play</button>
+    </div>
+    <div class="status" id="status">—</div>
+  </header>
+
+  <!-- ============ BUILD ============ -->
+  <section class="mode" id="mode-build" hidden>
+    <div class="stage">
+      <canvas id="ed-canvas" aria-label="Creature editor"></canvas>
+      <div class="toolbar">
+        <button class="tool" data-tool="joint">Joint <kbd>J</kbd></button>
+        <button class="tool" data-tool="bone">Bone <kbd>B</kbd></button>
+        <button class="tool" data-tool="muscle">Muscle <kbd>M</kbd></button>
+        <button class="tool" data-tool="spring">Spring <kbd>S</kbd></button>
+        <button class="tool" data-tool="hinge">Hinge <kbd>H</kbd></button>
+        <button class="tool" data-tool="head">Head <kbd>E</kbd></button>
+        <button class="tool" data-tool="move">Move <kbd>V</kbd></button>
+        <button class="tool" data-tool="delete">Delete <kbd>X</kbd></button>
+        <div class="seg" id="spring-k" role="group" aria-label="New spring stiffness" hidden><button data-k="0">Soft</button><button data-k="1">Medium</button><button data-k="2">Stiff</button></div>
+        <span class="sep"></span>
+        <button class="tool" id="ed-undo">Undo</button>
+        <button class="tool" id="ed-clear">Clear</button>
+        <label class="tool toggle"><input type="checkbox" id="ed-snap" checked> Snap</label>
+        <span class="sep"></span>
+        <button class="tool" id="ed-zoom-out" aria-label="Zoom out">−</button>
+        <button class="tool" id="ed-zoom-in" aria-label="Zoom in">+</button>
+      </div>
+      <div class="hint" id="ed-hint"></div>
+    </div>
+    <aside class="side">
+      <div class="sec chal-sec" id="b-chal" hidden></div>
+      <div class="sec">
+        <h2>Creature <span class="eyebrow">body plan</span></h2>
+        <div class="field full"><label for="ed-name">Name</label><input type="text" id="ed-name" maxlength="32"></div>
+        <div class="counts">
+          <div><b id="c-j">0</b><span>joints</span></div>
+          <div><b id="c-b">0</b><span>bones</span></div>
+          <div><b id="c-m">0</b><span>muscles</span></div>
+          <div><b id="c-s">0</b><span>springs</span></div>
+          <div><b id="c-h">0</b><span>hinges</span></div>
+        </div>
+        <div class="msg" id="ed-msg"></div>
+        <div class="row"><button class="btn" id="ed-save">Save design</button><button class="btn" id="ed-export">Share code</button></div>
+      </div>
+      <div class="sec">
+        <h2>Start from <span class="eyebrow">presets</span></h2>
+        <div class="preset-group" id="preset-list"></div>
+        <div class="list" id="saved-list"></div>
+      </div>
+      <div class="sec">
+        <h2>Evolve it</h2>
+        <div class="field full"><label for="b-task">Task</label><select id="b-task"></select></div>
+        <p class="note" id="b-task-desc"></p>
+        <div id="b-confirm" class="confirm" hidden>
+          <p class="note" id="b-confirm-text"></p>
+          <div class="row"><button class="btn primary" id="b-confirm-yes">Replace run</button><button class="btn" id="b-confirm-no">Cancel</button></div>
+        </div>
+        <button class="btn primary" id="b-evolve">Start evolving</button>
+        <div id="resume-card" hidden></div>
+      </div>
+      <div class="sec"><p class="credit">An homage to Keiwan Donyagard's <i>Evolution</i>. Joints are point masses, bones are rigid links, and muscles pull on the midpoints of two bones. Springs are passive elastic links between joints, and hinges stop a joint bending past straight, like a knee. The body is wrapped in a soft slime that jiggles under its own physics and fills every closed loop of bones. Muscles ease in and out and are damped like real tissue, so movement flows instead of stuttering. Every contraction costs energy, so evolution favours smooth, efficient movement, and a creature whose head hits the ground is knocked out. Each creature's neural network decides how hard every muscle contracts, 60 times a second.</p></div>
+    </aside>
+  </section>
+
+  <!-- ============ EVOLVE ============ -->
+  <section class="mode" id="mode-evolve">
+    <div class="stage">
+      <canvas id="sim-canvas" aria-label="Simulation"></canvas>
+      <div class="hud">
+        <div><span class="eyebrow">Generation</span><b id="h-gen">1</b></div>
+        <div class="lead"><span class="eyebrow" id="h-lead-label">Leader</span><b id="h-lead">0.00</b><span class="sub" id="h-sub"></span></div>
+        <div class="clock"><div class="bar"><i id="h-bar"></i></div><span class="t" id="h-time">0.0 / 12 s</span><span class="follow" id="h-follow"></span></div>
+      </div>
+      <div class="chal-hud" id="e-chal" hidden></div>
+      <div class="chal-result" id="chal-result" hidden></div>
+      <div class="replay" id="replay-banner" hidden><span id="replay-text"></span><button id="replay-exit">Back to live</button></div>
+      <div class="controls">
+        <button class="btn playbtn" id="play" aria-label="Pause"></button>
+        <div class="seg" id="speed">
+          <button data-speed="1">1×</button><button data-speed="2">2×</button><button data-speed="5">5×</button><button data-speed="20">20×</button><button data-speed="max">Max</button>
+        </div>
+        <div class="seg" role="group" aria-label="Zoom"><button id="zoom-out" aria-label="Zoom out">−</button><button id="zoom-reset" aria-label="Reset zoom">100%</button><button id="zoom-in" aria-label="Zoom in">+</button></div>
+        <button class="btn small" id="follow-leader">Follow leader</button>
+        <div class="seg" id="isl-pick" role="group" aria-label="Island" hidden></div>
+        <span class="viewset" role="group" aria-label="Show">
+          <label class="toggle"><input type="checkbox" id="v-slime" checked> Slime</label>
+          <label class="toggle"><input type="checkbox" id="v-muscles" checked> Muscles</label>
+          <label class="toggle"><input type="checkbox" id="v-springs" checked> Springs</label>
+        </span>
+        <label class="toggle"><input type="checkbox" id="ghosts" checked> Population</label>
+      </div>
+    </div>
+    <aside class="side">
+      <div class="sec">
+        <h2>Score <span class="eyebrow" id="fit-unit">per generation</span></h2>
+        <div class="legend" id="legend"></div>
+        <div class="chartwrap"><canvas id="chart" aria-label="Fitness chart"></canvas></div>
+        <div class="readout" id="chart-read">Click a generation to replay its champion.</div>
+        <p class="note">Score is the task result, cut back by how much effort it took. Each generation starts from a slightly different pose, so the best line wobbles: a creature only stays on top if its movement works reliably.</p>
+        <div class="row"><button class="btn small" id="replay-best">Replay record holder</button><button class="btn small" id="replay-last">Replay last champion</button><button class="btn small primary" id="race" hidden>Race the islands</button></div>
+      </div>
+      <div class="sec">
+        <h2>Brain <span class="eyebrow" id="brain-who">live</span></h2>
+        <canvas id="brain" aria-label="Neural network"></canvas>
+        <p class="note">Inputs on the left, muscles on the right. Lines are weights (blue pushes, red inhibits); node fill shows the live signal. The clock speed is evolved too: <b id="brain-freq">—</b>.</p>
+      </div>
+      <div class="sec">
+        <h2>Settings</h2>
+        <div class="form">
+          <div class="field full"><label for="s-task">Task <span class="tag">restart</span></label><select id="s-task" data-restart></select></div>
+          <div class="field"><label for="s-pop">Population <span class="tag">restart</span></label><input type="number" id="s-pop" min="10" max="300" step="10" data-restart></div>
+          <div class="field"><label for="s-islands">Islands <span class="tag">restart</span></label><select id="s-islands" data-restart><option value="1">Off</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></div>
+          <div class="field"><label for="s-time">Seconds per gen <span class="tag">restart</span></label><input type="number" id="s-time" min="4" max="40" step="1" data-restart></div>
+          <div class="field"><label for="s-layers">Hidden layers <span class="tag">restart</span></label><select id="s-layers" data-restart><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></div>
+          <div class="field"><label for="s-neurons">Neurons per layer <span class="tag">restart</span></label><input type="number" id="s-neurons" min="2" max="32" step="1" data-restart></div>
+          <div class="field full"><label for="s-strength">Muscle strength <span class="tag">restart</span> <output id="o-strength"></output></label><input type="range" id="s-strength" min="0.3" max="2" step="0.1" data-restart></div>
+          <div class="field full"><label for="s-muscles">Muscles</label><select id="s-muscles"><option value="smooth">Smooth: ease in and out, damped</option><option value="snappy">Snappy (original): full speed, undamped</option></select></div>
+          <div class="field full"><label for="s-mut">Mutation</label><select id="s-mut"><option value="adaptive">Self-adjusting step size (recommended)</option><option value="classic">Classic: big random jumps</option></select></div>
+          <div class="field full" id="f-rate"><label for="s-rate">Mutation rate <output id="o-rate"></output></label><input type="range" id="s-rate" min="0.005" max="0.4" step="0.005"></div>
+          <div class="field full" id="f-size"><label for="s-size">Mutation size <output id="o-size"></output></label><input type="range" id="s-size" min="0.05" max="2" step="0.05"></div>
+          <div class="field full"><label class="toggle" for="s-vary"><input type="checkbox" id="s-vary"> Nudge the starting pose each generation so only reliable movement wins</label></div>
+          <div class="field"><label for="s-sel">Selection</label><select id="s-sel"><option value="tournament">Tournament</option><option value="rank">Rank-weighted</option><option value="truncation">Top 25%</option></select></div>
+          <div class="field"><label for="s-elite">Elites kept</label><input type="number" id="s-elite" min="0" max="20" step="1"></div>
+          <div class="field full"><label class="toggle" for="s-cross"><input type="checkbox" id="s-cross"> Crossover between parents</label></div>
+          <div class="field full"><label for="s-energy">Energy cost <output id="o-energy"></output></label><input type="range" id="s-energy" min="0" max="1" step="0.05"></div>
+          <div class="field full"><label class="toggle" for="s-ko"><input type="checkbox" id="s-ko"> Knock out a creature when its head touches the ground (it goes limp and keeps 70% of its result)</label></div>
+        </div>
+        <div class="row"><button class="btn primary" id="s-apply" disabled>Apply &amp; restart</button><span class="note" id="s-note">Changes without the restart tag apply from the next generation.</span></div>
+      </div>
+      <div class="sec">
+        <h2>Run</h2>
+        <p class="note" id="run-note"></p>
+        <div class="row"><button class="btn small" id="run-export">Export run</button><button class="btn small" id="run-import">Import run</button><button class="btn small" id="run-restart">Restart from scratch</button></div>
+      </div>
+    </aside>
+  </section>
+
+  <!-- ============ PLAY ============ -->
+  <section class="mode-play" id="mode-play" hidden>
+    <div class="playbar">
+      <div class="seg" id="play-pick" role="group" aria-label="Game"><button data-play="derby" aria-pressed="true">Creature Derby</button><button data-play="chal" aria-pressed="false">Challenges</button></div>
+      <span class="grow"></span>
+      <span class="wallet-chip" id="wallet-chip" title="Your coins for the derby"><i class="coin"></i><b id="d-wallet">100</b>coins</span>
+    </div>
+    <div class="mode" id="derby-view">
+      <div class="stage">
+        <canvas id="derby-canvas" aria-label="Race track"></canvas>
+        <div class="derby-hud"><div><span class="eyebrow" id="d-race-no">Race 1</span><b id="d-race-name">The Sprint</b><span class="sub" id="d-race-sub"></span></div></div>
+        <div class="commentary" id="d-comm" aria-live="polite"></div>
+        <div class="controls">
+          <div class="seg" id="d-speed" role="group" aria-label="Race speed"><button data-ds="1" aria-pressed="true">1×</button><button data-ds="2" aria-pressed="false">2×</button><button data-ds="4" aria-pressed="false">4×</button></div>
+          <button class="btn small" id="d-skip" disabled>Skip to finish</button>
+          <label class="toggle"><input type="checkbox" id="d-slime" checked> Slime</label>
+        </div>
+      </div>
+      <aside class="side">
+        <div class="sec" id="d-setup-sec">
+          <h2>Next race</h2>
+          <div class="field full"><label>Race type</label><div class="seg" id="d-type" role="group" aria-label="Race type"><button data-v="bloodline">Bloodlines</button><button data-v="open">Open field</button></div></div>
+          <p class="note" id="d-type-note"></p>
+          <div class="field full" id="d-src-f"><label>Body</label><div class="seg" id="d-src" role="group" aria-label="Body"><button data-v="random">New random body</button><button data-v="mine">My design</button></div></div>
+          <div class="msg warn" id="d-src-msg" hidden></div>
+          <button class="btn primary" id="d-breed">Breed the field</button>
+        </div>
+        <div class="sec" id="d-card-sec" hidden>
+          <h2><span id="d-card-title">Race card</span><span class="eyebrow" id="d-card-meta"></span></h2>
+          <div class="msg" id="d-odds-wait" hidden></div>
+          <div class="racers" id="d-racers"></div>
+          <p class="note">Every racer here was bred moments ago in its own training camp, and only the five closest in pace qualify. The going sets how bumpy the track is; rougher going means more upsets. The bookmaker then sets the odds by watching warm-ups from slightly different starts. <b>Win</b> pays if your pick finishes first, <b>Place</b> if it finishes first or second.</p>
+        </div>
+        <div class="sec" id="d-slip-sec" hidden>
+          <h2>Bet slip <span class="eyebrow" id="d-slip-total"></span></h2>
+          <div class="row"><span class="note">Stake per bet</span><div class="seg" id="d-stake" role="group" aria-label="Stake"><button data-st="5">5</button><button data-st="10" aria-pressed="true">10</button><button data-st="25">25</button><button data-st="50">50</button></div></div>
+          <div class="list" id="d-bets"></div>
+          <div class="msg warn" id="d-bet-msg" hidden></div>
+          <div class="row"><button class="btn primary" id="d-go" disabled>Start race</button><button class="btn small" id="d-loan" hidden>Borrow 50 coins</button></div>
+        </div>
+        <div class="sec" id="d-results-sec" hidden>
+          <h2>Result <span class="eyebrow" id="d-res-meta"></span></h2>
+          <div id="d-results"></div>
+          <div class="msg" id="d-payout"></div>
+          <p class="note">Next race in this season: the last-place finisher retires, the winner sires a foal, and every racer trains a few more generations.</p>
+          <div class="row"><button class="btn primary" id="d-rematch">Next race</button><button class="btn" id="d-next">New field</button></div>
+        </div>
+        <div class="sec" id="d-own-sec" hidden>
+          <h2>Your stable <span class="eyebrow" id="d-own-meta"></span></h2>
+          <div id="d-own" class="list"></div>
+        </div>
+        <div class="sec" id="d-you-sec">
+          <h2>Your creature</h2>
+          <p class="note" id="d-you-note"></p>
+          <button class="btn small" id="d-enter">Enter your champion</button>
+        </div>
+      </aside>
+    </div>
+    <div id="chal-view" hidden>
+      <div class="chal-intro"><h2>Challenges</h2><p class="note">Design a creature within the limits, then evolve it until it reaches the goal before the generations run out. Reach it quickly for more stars. Each challenge unlocks the next.</p></div>
+      <div class="chal-grid" id="chal-grid"></div>
+    </div>
+  </section>
+</div>
+
+<div class="overlay" id="dlg" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+    <h3 id="dlg-title"></h3>
+    <p class="note" id="dlg-text"></p>
+    <textarea id="dlg-area" spellcheck="false"></textarea>
+    <div class="msg warn" id="dlg-err" hidden></div>
+    <div class="row"><button class="btn primary" id="dlg-copy">Copy</button><button class="btn" id="dlg-load">Load</button><span class="grow"></span><button class="btn" id="dlg-close">Close</button></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const TAU = Math.PI * 2;
+const store = {
+  get(k){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; }catch(e){ return null; } },
+  set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } },
+  del(k){ try{ localStorage.removeItem(k); }catch(e){} }
+};
+function gauss(){ let u=0; while(!u) u=Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(TAU*Math.random()); }
+const clamp = (v,a,b) => v<a?a:v>b?b:v;
+function segDist(px,py,ax,ay,bx,by){
+  const dx=bx-ax, dy=by-ay, l2=dx*dx+dy*dy;
+  let t = l2 ? ((px-ax)*dx+(py-ay)*dy)/l2 : 0; t = clamp(t,0,1);
+  const qx=ax+t*dx-px, qy=ay+t*dy-py; return Math.sqrt(qx*qx+qy*qy);
+}
+
+/* ===================== PRESETS ===================== */
+const PRESETS = [
+  { name:'Mule', blurb:'Four legs, two knees',
+    joints:[[-1,1.4],[1,1.4],[1.25,0.7],[1.0,0],[-0.75,0.7],[-1.0,0],[1.55,1.95]],
+    bones:[[0,1],[1,2],[2,3],[0,4],[4,5],[1,6],[0,6]], muscles:[[0,1],[1,2],[0,3],[3,4]], springs:[], hinges:[[1,2,0],[3,4,0]], head:6 },
+  { name:'Frog', blurb:'Rigid body, spring legs',
+    joints:[[-0.7,0.9],[0.7,0.9],[0,1.35],[-1.35,0.55],[-0.8,0.03],[1.05,0.03]],
+    bones:[[0,1],[1,2],[2,0],[0,3],[3,4],[1,5]], muscles:[[2,3],[3,4],[1,5]], springs:[], hinges:[], head:2 },
+  { name:'Strider', blurb:'Upright biped',
+    joints:[[0,2.5],[0,1.75],[0.3,0.95],[0.25,0.05],[-0.3,0.95],[-0.35,0.05]],
+    bones:[[0,1],[1,2],[2,3],[1,4],[4,5]], muscles:[[0,1],[1,2],[0,3],[3,4]], springs:[], hinges:[[1,2,0],[3,4,0]], head:0 },
+  { name:'Kangaroo', blurb:'Tendon-loaded hopper',
+    joints:[[-0.9,1.25],[0.3,1.45],[0.75,1.95],[-0.15,0.7],[0.5,0.03],[-0.45,0.03],[-1.7,0.55]],
+    bones:[[0,1],[1,2],[0,3],[3,4],[3,5],[0,6],[1,3],[0,2]], muscles:[[0,2],[2,3],[0,5]], springs:[[1,4,1],[0,5,1]], hinges:[[2,3,0]], head:2 },
+  { name:'Inchworm', blurb:'Three segments',
+    joints:[[-1.5,0.1],[-0.5,0.55],[0.5,0.55],[1.5,0.1]],
+    bones:[[0,1],[1,2],[2,3]], muscles:[[0,1],[1,2]], springs:[[0,3,0]], hinges:[], head:-1 }
+  ,
+  /* ---- Advanced: each built around a different way of moving ---- */
+  { name:'Cheetah', tier:'advanced', task:'running', blurb:'Flexing spine, bounding gallop',
+    joints:[[-0.9,1.0],[0,1.15],[0.9,1.0],[1.45,1.4],[-1.25,0.5],[-0.85,0],[1.0,0.5],[0.85,0],[-1.7,1.25]],
+    bones:[[0,1],[1,2],[2,3],[1,3],[0,4],[4,5],[2,6],[6,7],[0,8]],
+    muscles:[[0,1],[0,4],[4,5],[1,6],[6,7]], springs:[[0,5,1],[8,1,0],[2,7,0]], hinges:[[4,5,0],[6,7,0]], head:3 },
+  { name:'Ostrich', tier:'advanced', task:'running', blurb:'Long neck, upright balanced stride',
+    joints:[[0,1.45],[-0.7,1.6],[0.4,1.6],[0.65,2.1],[0.85,2.45],[0.3,0.9],[0.05,0.28],[0.5,0],[-0.05,0.9],[-0.45,0.28],[-0.15,0],[-0.3,0],[-0.75,0],[-1.2,1.5]],
+    bones:[[0,1],[1,2],[2,0],[2,3],[3,4],[0,5],[5,6],[6,7],[0,8],[8,9],[9,10],[6,11],[9,12],[1,13]],
+    muscles:[[1,3],[3,4],[2,5],[5,6],[6,7],[2,8],[8,9],[9,10]], springs:[[0,7,1],[0,10,1],[13,0,1]], hinges:[[5,6,0],[6,7,0],[8,9,0],[9,10,0]], head:4 },
+  { name:'Spider', tier:'advanced', task:'running', blurb:'Low body, four leg pairs that scuttle',
+    joints:[[-0.8,0.55],[0,0.55],[0.8,0.55],[0.8,0.85],[-0.8,0.85],[-1.5,0.95],[-1.95,0],[-0.35,0.9],[-0.6,0],[0.35,0.9],[0.6,0],[1.5,0.95],[1.95,0]],
+    bones:[[0,1],[1,2],[2,3],[3,4],[4,0],[1,3],[1,4],[0,5],[5,6],[1,7],[7,8],[1,9],[9,10],[2,11],[11,12]],
+    muscles:[[0,7],[7,8],[0,9],[9,10],[1,11],[11,12],[1,13],[13,14]], springs:[], hinges:[[7,8,0],[9,10,0],[11,12,0],[13,14,0]], head:3 },
+  { name:'Seal', tier:'advanced', task:'running', blurb:'Heavy body hauled by front flippers',
+    joints:[[-1.6,0.12],[-0.9,0.3],[-0.1,0.5],[0.6,0.6],[1.05,1.15],[1.35,1.45],[0.75,0.25],[1.1,0],[-0.2,0.12]],
+    bones:[[0,1],[1,2],[2,3],[3,4],[4,5],[3,6],[6,7],[1,8],[2,8],[0,8]],
+    muscles:[[1,2],[2,3],[3,4],[2,5],[5,6]], springs:[[3,5,1]], hinges:[[5,6,0]], head:5 },
+  { name:'Blob', tier:'advanced', task:'running', blurb:'Jelly wheel that rolls by squeezing',
+    joints:Array.from({length:8},(_,k)=>{ const a=-Math.PI/2+Math.PI/8+k*Math.PI/4; return [+(0.8*Math.cos(a)).toFixed(3), +(0.78+0.8*Math.sin(a)).toFixed(3)]; }),
+    bones:Array.from({length:8},(_,k)=>[k,(k+1)%8]), muscles:[[0,4],[1,5],[2,6],[3,7]],
+    springs:Array.from({length:8},(_,k)=>[k,(k+2)%8,2]), hinges:[], head:-1 },
+  { name:'Trebuchet', tier:'advanced', task:'throwing', muscleModel:'snappy', blurb:'A machine: tripod and snapping arm',
+    joints:[[-1.2,0],[0,0],[1.2,0],[0,1.2],[-1.3,2.0],[-1.9,1.4]],
+    bones:[[0,1],[1,2],[0,3],[1,3],[2,3],[3,4],[4,5]], muscles:[[4,5],[5,6]], springs:[[4,2,2]], hinges:[], head:3 }
+];
+/* Closed sections of the body: walk the bone graph as a planar map (neighbours sorted by angle) and keep the
+   faces that wind counter-clockwise. The outer boundary winds the other way and dangling limbs enclose no area. */
+function bodyFaces(joints,bones){
+  const J=joints.length, nb=Array.from({length:J},()=>new Set());
+  for(const b of bones){ const a=b[0], c=b[1]; if(a!==c && joints[a] && joints[c]){ nb[a].add(c); nb[c].add(a); } }
+  const ang=(v,u)=>Math.atan2(joints[u][1]-joints[v][1], joints[u][0]-joints[v][0]);
+  const ord=nb.map((set,v)=>[...set].sort((p,q)=>ang(v,p)-ang(v,q)));
+  const used=new Set(), faces=[];
+  for(let v=0;v<J;v++) for(const u of ord[v]){
+    if(used.has(v*4096+u)) continue;
+    const f=[]; let a=v, b=u, guard=0;
+    while(!used.has(a*4096+b) && guard++<400){ used.add(a*4096+b); f.push(a); const L=ord[b], i=L.indexOf(a); const c=L[(i-1+L.length)%L.length]; a=b; b=c; }
+    let area=0; for(let i=0;i<f.length;i++){ const P=joints[f[i]], Q=joints[f[(i+1)%f.length]]; area+=P[0]*Q[1]-Q[0]*P[1]; }
+    if(area/2>0.01) faces.push(f);
+  }
+  return faces;
+}
+/* Slime particles and where each one is anchored on the skeleton: joints, points along bones, and points filling
+   every closed section. Interior points ride the average frame of the bones around them. */
+function slimeDefs(d){
+  const Jt=d.joints, B=d.bones, defs=[];
+  Jt.forEach((p,j)=>defs.push({j, fr:null, R:j===d.head?0.32:0.2}));
+  B.forEach((b,k)=>{ const A=Jt[b[0]], Cc=Jt[b[1]]; if(!A||!Cc) return; const n=Math.max(1,Math.round(Math.hypot(Cc[0]-A[0],Cc[1]-A[1])/0.13)); for(let i=1;i<n;i++) defs.push({j:-1, fr:[[k,i/n,0]], R:0.18}); });
+  const faces=bodyFaces(Jt,B);
+  for(const f of faces){
+    const poly=f.map(i=>Jt[i]), fb=[];
+    for(let i=0;i<f.length;i++){ const a=f[i], c=f[(i+1)%f.length]; const k=B.findIndex(b=>(b[0]===a&&b[1]===c)||(b[0]===c&&b[1]===a)); if(k>=0&&!fb.includes(k)) fb.push(k); }
+    let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity; for(const P of poly){ x0=Math.min(x0,P[0]); x1=Math.max(x1,P[0]); y0=Math.min(y0,P[1]); y1=Math.max(y1,P[1]); }
+    const step=Math.max(0.15,Math.sqrt((x1-x0)*(y1-y0)/120));
+    for(let x=x0+step/2;x<x1;x+=step) for(let y=y0+step/2;y<y1;y+=step){
+      let inside=false, md=Infinity;
+      for(let i=0,j=poly.length-1;i<poly.length;j=i++){ const P=poly[i], Q=poly[j];
+        if(((P[1]>y)!==(Q[1]>y)) && x<(Q[0]-P[0])*(y-P[1])/(Q[1]-P[1])+P[0]) inside=!inside;
+        md=Math.min(md,segDist(x,y,P[0],P[1],Q[0],Q[1])); }
+      if(!inside || md<0.06) continue;
+      const fr=fb.map(k=>{ const A=Jt[B[k][0]], Cc=Jt[B[k][1]], ex=Cc[0]-A[0], ey=Cc[1]-A[1], L2=ex*ex+ey*ey||1e-9, dx=x-A[0], dy=y-A[1];
+        return [k,(dx*ex+dy*ey)/L2,(-ey*dx+ex*dy)/L2]; });
+      defs.push({j:-1, fr, R:Math.max(0.24,step*1.25)});
+    }
+  }
+  return {defs, faces};
+}
+function normDesign(d){ if(d){ d.springs=Array.isArray(d.springs)?d.springs:[]; d.hinges=Array.isArray(d.hinges)?d.hinges:[]; d.head=Number.isInteger(d.head)&&d.head>=0&&d.head<(d.joints||[]).length?d.head:-1; } return d; }
+/* Hinge geometry, shared by the editor and the physics. A hinge sits on the joint two bones share and limits
+   the angle measured from bone A to bone C. By default it allows bending toward the side the joint is already
+   bent and stops just past straight; flipping it allows the other side. The rest pose is always allowed. */
+function hingeGeom(joints,bones,h){
+  const B1=bones[h[0]], B2=bones[h[1]]; if(!B1||!B2||h[0]===h[1]) return null;
+  let j=-1; for(const x of B1) if(B2.includes(x)) j=x; if(j<0) return null;
+  const a=B1[0]===j?B1[1]:B1[0], c=B2[0]===j?B2[1]:B2[0];
+  const J=joints[j], A=joints[a], Cc=joints[c]; if(!J||!A||!Cc) return null;
+  const aa=Math.atan2(A[1]-J[1],A[0]-J[0]); let th=Math.atan2(Cc[1]-J[1],Cc[0]-J[0])-aa; th-=TAU*Math.floor(th/TAU);
+  let side=th>Math.PI+0.09?-1:1; if(h[2]) side=-side;
+  let L,U;
+  if(side>0){ L=Math.max(0.02,Math.min(0.35,th-0.05)); U=Math.max(Math.PI+0.03,th+0.05); }
+  else { L=Math.max(0.02,Math.min(Math.PI-0.03,th-0.05)); U=Math.min(TAU-0.02,Math.max(TAU-0.35,th+0.05)); }
+  return {j,a,c,L,U,aa,side};
+}
+const clone = o => JSON.parse(JSON.stringify(o));
+
+/* ===================== TASKS & TERRAIN ===================== */
+const flatH = () => 0;
+function roughH(x){ if(x<2) return 0; const k=Math.min(1,(x-2)/3); return k*(0.22*Math.sin(1.1*x)+0.13*Math.sin(2.7*x+1.3)+0.06*Math.sin(5.9*x+0.4)+0.15); }
+function climbH(x){ return x<3 ? 0 : (x-3)*0.36; }
+const TASKS = {
+  running:  { label:'Running', unit:'m', H:flatH, flat:true, extra:[], desc:'Fitness is how far the creature moves to the right.' },
+  rough:    { label:'Rough terrain', unit:'m', H:roughH, flat:false, extra:['slope ahead'], desc:'Running over rolling hills that start a couple of metres out.' },
+  jumping:  { label:'Jumping', unit:'m', H:flatH, flat:true, extra:[], desc:'Fitness is the highest the lowest joint gets off the ground.' },
+  climbing: { label:'Climbing', unit:'m', H:climbH, flat:false, extra:['slope ahead'], desc:'A 20° ramp begins 3 m ahead. Fitness is height gained.' },
+  obstacles:{ label:'Obstacle jump', unit:'balls', H:flatH, flat:true, extra:['ball distance','ball size'], desc:'Balls roll in every 3 s. Fitness is balls cleared without being touched, plus a little for lasting longer.' },
+  throwing: { label:'Throwing at a target', unit:'pts', H:flatH, flat:true, extra:['ball dx','ball dy','ball speed','next drop'], desc:'A ball drops in front of the creature every 4 s, one at a time, and a bullseye stands 15 m away. Each throw scores 1 point per metre the ball gets closer to the bullseye, plus 5 if it passes through the target. Throws add up. Stepping over the foul line freezes the score.' }
+};
+const THROW={tx:15, ty:1.3, tr:0.55, br:0.25, foul:3.5, every:4, dropY:2.4};
+function slopeAt(task,x){ return task.flat ? 0 : (task.H(x+0.01)-task.H(x-0.01))/0.02; }
+
+/* ===================== PHYSICS CONSTANTS ===================== */
+const DT=1/60, SUB=4, ITER=4, GRAV=-9.81, AIR=0.9985, FRIC=0.55, MUSCLE_K=0.07, MUSCLE_RANGE=0.35, MUSCLE_RATE=1.6, VMAX=14, SPRING_K=[0.012,0.035,0.09], HINGE_K=0.6, KO_KEEP=0.7, MUSCLE_W=12, MDAMP=0.6, JDAMP=0.12, SDAMP=0.08;
+
+function compile(d, task){
+  normDesign(d);
+  const J=d.joints.length, NB=d.bones.length, M=d.muscles.length;
+  const x=new Float64Array(J), y=new Float64Array(J);
+  let mx=0; d.joints.forEach((p,i)=>{ x[i]=p[0]; y[i]=p[1]; mx+=p[0]; });
+  mx/=J||1;
+  for(let i=0;i<J;i++) x[i]-=mx;
+  let minClear=Infinity; for(let i=0;i<J;i++) minClear=Math.min(minClear, y[i]-task.H(x[i]));
+  const lift=0.03-minClear; for(let i=0;i<J;i++) y[i]+=lift;
+  const bA=new Int32Array(NB), bB=new Int32Array(NB), bL=new Float64Array(NB);
+  d.bones.forEach((b,i)=>{ bA[i]=b[0]; bB[i]=b[1]; bL[i]=Math.hypot(x[b[1]]-x[b[0]], y[b[1]]-y[b[0]]); });
+  const mA=new Int32Array(M), mB=new Int32Array(M), mRest=new Float64Array(M);
+  d.muscles.forEach((m,i)=>{
+    mA[i]=m[0]; mB[i]=m[1];
+    const ax=(x[bA[m[0]]]+x[bB[m[0]]])/2, ay=(y[bA[m[0]]]+y[bB[m[0]]])/2;
+    const bx=(x[bA[m[1]]]+x[bB[m[1]]])/2, by=(y[bA[m[1]]]+y[bB[m[1]]])/2;
+    mRest[i]=Math.max(0.05, Math.hypot(bx-ax,by-ay));
+  });
+  const a0 = NB ? Math.atan2(y[bB[0]]-y[bA[0]], x[bB[0]]-x[bA[0]]) : 0;
+  const NS=d.springs.length, sA=new Int32Array(NS), sB=new Int32Array(NS), sL=new Float64Array(NS), sK=new Float64Array(NS), sT=new Int32Array(NS);
+  d.springs.forEach((sp,i)=>{ sA[i]=sp[0]; sB[i]=sp[1]; sT[i]=clamp(sp[2]|0,0,2); sK[i]=SPRING_K[sT[i]]; sL[i]=Math.max(0.05,Math.hypot(x[sp[1]]-x[sp[0]], y[sp[1]]-y[sp[0]])); });
+  const hs=d.hinges.map(h=>hingeGeom(d.joints,d.bones,h)).filter(Boolean), NH=hs.length;
+  const hJ=Int32Array.from(hs,g=>g.j), hA=Int32Array.from(hs,g=>g.a), hC=Int32Array.from(hs,g=>g.c), hL=Float64Array.from(hs,g=>g.L), hU=Float64Array.from(hs,g=>g.U);
+  const head=d.head, slime=slimeDefs(d);
+  let eyeJ=head; if(eyeJ<0){ let bs=-Infinity; for(let j=0;j<J;j++){ const sc=y[j]+0.3*x[j]; if(sc>bs){ bs=sc; eyeJ=j; } } }
+  const JPa=[]; for(let j=0;j<J;j++){ const nb=[]; d.bones.forEach(b=>{ if(b[0]===j) nb.push(b[1]); else if(b[1]===j) nb.push(b[0]); }); for(let p=0;p<nb.length;p++) for(let q=p+1;q<nb.length;q++) JPa.push(j,nb[p],nb[q]); }
+  const JP=Int32Array.from(JPa);
+  return {JP,J,NB,M,x,y,bA,bB,bL,mA,mB,mRest,a0,NS,sA,sB,sL,sK,sT,NH,hJ,hA,hC,hL,hU,slime,head,eyeJ};
+}
+
+/* ===================== BRAIN ===================== */
+function makeLayout(nIn, hidden, nOut){
+  const sizes=[nIn,...hidden,nOut]; const layers=[]; let off=0;
+  for(let l=0;l<sizes.length-1;l++){ layers.push({nIn:sizes[l], nOut:sizes[l+1], off}); off+=(sizes[l]+1)*sizes[l+1]; }
+  return {sizes, layers, nW:off, nGenes:off+1};
+}
+function randomGenome(layout){
+  const g=new Float32Array(layout.nGenes);
+  for(const L of layout.layers){ const s=1.6/Math.sqrt(L.nIn+1); for(let i=0;i<(L.nIn+1)*L.nOut;i++) g[L.off+i]=gauss()*s; }
+  g[layout.nW]=gauss();
+  return g;
+}
+function forward(layout, g, acts){
+  const Ls=layout.layers;
+  for(let l=0;l<Ls.length;l++){
+    const L=Ls[l], a=acts[l], o=acts[l+1], nI=L.nIn; let w=L.off;
+    for(let j=0;j<L.nOut;j++){ let s=g[w+nI]; for(let i=0;i<nI;i++) s+=g[w+i]*a[i]; o[j]=Math.tanh(s); w+=nI+1; }
+  }
+}
+
+function makeCfg(design, S){
+  const task=TASKS[S.task];
+  const C=compile(design, task);
+  const nIn = 6 + C.J + C.M + 2 + task.extra.length + (C.head>=0?1:0);
+  const layout=makeLayout(nIn, Array(+S.layers).fill(+S.neurons), C.M);
+  const labels=['height','speed x','speed y','tilt sin','tilt cos','spin'];
+  for(let j=0;j<C.J;j++) labels.push('touch '+(j+1));
+  for(let m=0;m<C.M;m++) labels.push('stretch '+(m+1));
+  labels.push('clock sin','clock cos',...task.extra); if(C.head>=0) labels.push('head height');
+  const nBalls = S.task==='obstacles' ? Math.ceil((S.time-1.5)/3)+1 : 0;
+  return {C, task, key:S.task, layout, labels, strength:+S.strength, time:+S.time, nBalls, design:normDesign(clone(design))};
+}
+
+/* ===================== BODY ===================== */
+class Body{
+  constructor(cfg, genome, sim){
+    const C=cfg.C; this.cfg=cfg; this.g=genome;
+    this.energyK=sim?sim.energy:0; this.koOn=sim?sim.ko:true;
+    this.effort=0; this.prevOut=new Float64Array(C.M); this.raw=0; this.ko=false; this.koRaw=0; this.koT=0;
+    this.px=Float64Array.from(C.x); this.py=Float64Array.from(C.y);
+    const jt=sim&&sim.jit; if(jt) for(let j=0;j<C.J;j++){ this.px[j]+=jt[2*j]; this.py[j]+=jt[2*j+1]; }
+    this.ox=Float64Array.from(this.px); this.oy=Float64Array.from(this.py);
+    this.contact=new Uint8Array(C.J); this.proj=new Float64Array(C.J);
+    this.tgt=Float64Array.from(C.mRest); this.tv=new Float64Array(C.M); this.smooth=sim?sim.smooth:true;
+    this.acts=cfg.layout.sizes.map(n=>new Float64Array(n));
+    this.freq=0.3+2.2/(1+Math.exp(-genome[cfg.layout.nW])); this.phase=sim&&sim.randPhase?Math.random()*TAU:0;
+    let cx=0,cy=0; for(let j=0;j<C.J;j++){ cx+=this.px[j]; cy+=this.py[j]; } cx/=C.J; cy/=C.J;
+    this.sx=this.cx=this.pcx=cx; this.sy=this.cy=this.pcy=cy;
+    this.pa=0; this.fit=0; this.dead=false; this.minX=0;
+    this.bstate=new Uint8Array(cfg.nBalls); this.hitf=new Uint8Array(cfg.nBalls);
+    this.cleared=0; this.firstHit=-1;
+    if(cfg.key==='throwing'){
+      let mx=-Infinity; for(let j=0;j<C.J;j++) mx=Math.max(mx,C.x[j]);
+      this.dropX=mx+0.45; this.tb={x:0,y:0,ox:0,oy:0,stuck:false};
+      this.startD=Math.hypot(THROW.tx-this.dropX,THROW.ty-THROW.dropY); this.foul=false;
+      this.throwN=0; this.banked=0; this.hits=0; this.dropBall();
+    }
+  }
+  sense(t, balls){
+    const C=this.C||this.cfg.C, task=this.cfg.task, px=this.px, py=this.py, inp=this.acts[0];
+    const cx=this.cx, cy=this.cy;
+    const vx=(cx-this.pcx)/DT, vy=(cy-this.pcy)/DT; this.pcx=cx; this.pcy=cy;
+    let k=0;
+    inp[k++]=Math.tanh((cy-task.H(cx))*0.6);
+    inp[k++]=Math.tanh(vx*0.3); inp[k++]=Math.tanh(vy*0.3);
+    if(C.NB){
+      const a=Math.atan2(py[C.bB[0]]-py[C.bA[0]], px[C.bB[0]]-px[C.bA[0]])-C.a0;
+      let da=a-this.pa; da=Math.atan2(Math.sin(da),Math.cos(da)); this.pa=a;
+      inp[k++]=Math.sin(a); inp[k++]=Math.cos(a); inp[k++]=Math.tanh(da/DT*0.2);
+    } else { inp[k++]=0; inp[k++]=1; inp[k++]=0; }
+    for(let j=0;j<C.J;j++) inp[k++]=this.contact[j]?1:-1;
+    for(let m=0;m<C.M;m++) inp[k++]=Math.tanh((this.muscleLen(m)/C.mRest[m]-1)*4);
+    const ph=TAU*this.freq*t+this.phase; inp[k++]=Math.sin(ph); inp[k++]=Math.cos(ph);
+    if(this.cfg.key==='obstacles'){
+      let best=null; for(const b of balls){ if(b.on && b.x+b.r>this.minX && (!best || b.x<best.x)) best=b; }
+      inp[k++]= best ? Math.tanh((best.x-cx)/6) : 1;
+      inp[k++]= best ? best.r*2-1 : -1;
+    } else if(this.tb){
+      const T=this.tb; inp[k++]=Math.tanh((T.x-cx)/3); inp[k++]=Math.tanh((T.y-cy)/2); inp[k++]=Math.tanh((T.x-T.ox)/DT*SUB*0.2);
+      inp[k++]=2*((t%THROW.every)/THROW.every)-1;
+    } else if(task.extra.length){
+      inp[k++]=Math.tanh((task.H(cx+1)-task.H(cx))*2);
+    }
+    if(C.head>=0) inp[k++]=Math.tanh((py[C.head]-task.H(px[C.head]))*0.8);
+  }
+  dropBall(){
+    const T=this.tb; T.x=T.ox=this.dropX; T.y=T.oy=THROW.dropY; T.stuck=false;
+    this.minD=this.startD; this.hit=false;
+  }
+  ballCollide(){
+    const T=this.tb, C=this.cfg.C, px=this.px, py=this.py, rr=THROW.br+0.06;
+    for(let b=0;b<C.NB;b++){
+      const a=C.bA[b], c=C.bB[b], dx=px[c]-px[a], dy=py[c]-py[a], l2=dx*dx+dy*dy||1e-9;
+      const t=clamp(((T.x-px[a])*dx+(T.y-py[a])*dy)/l2,0,1), ex=T.x-(px[a]+t*dx), ey=T.y-(py[a]+t*dy), d2=ex*ex+ey*ey;
+      if(d2<rr*rr){ const d=Math.sqrt(d2)||1e-6, pen=rr-d, nx=ex/d, ny=ey/d, q=pen*0.4;
+        T.x+=nx*pen*0.6; T.y+=ny*pen*0.6; px[a]-=nx*q*(1-t); py[a]-=ny*q*(1-t); px[c]-=nx*q*t; py[c]-=ny*q*t; }
+    }
+    if(T.y<THROW.br) T.y=THROW.br;
+  }
+  muscleLen(m){
+    const C=this.cfg.C, px=this.px, py=this.py, a=C.mA[m], b=C.mB[m];
+    const ax=(px[C.bA[a]]+px[C.bB[a]])*0.5, ay=(py[C.bA[a]]+py[C.bB[a]])*0.5;
+    const bx=(px[C.bA[b]]+px[C.bB[b]])*0.5, by=(py[C.bA[b]]+py[C.bB[b]])*0.5;
+    return Math.hypot(bx-ax,by-ay);
+  }
+  step(t, balls){
+    if(this.dead) return;
+    const cfg=this.cfg, C=cfg.C, task=cfg.task, J=C.J, px=this.px, py=this.py, ox=this.ox, oy=this.oy;
+    if(this.tb){ const n=Math.floor(t/THROW.every+1e-9); if(n>this.throwN){ this.banked+=(this.startD-this.minD)+(this.hit?5:0); if(this.hit) this.hits++; this.throwN=n; this.dropBall(); } }
+    this.sense(t, balls);
+    forward(cfg.layout, this.g, this.acts);
+    const out=this.acts[this.acts.length-1];
+    if(this.ko) out.fill(0);
+    else { let e=0; const po=this.prevOut; for(let m=0;m<C.M;m++){ const dd=out[m]-po[m]; e+=Math.min(1,out[m]*out[m]+3*dd*dd); po[m]=out[m]; } this.effort+=e/C.M*DT; }
+    const rate=MUSCLE_RATE*cfg.strength*DT;
+    if(this.smooth){
+      /* Smooth muscles: the length a muscle pulls toward behaves like a critically damped spring, so it speeds up
+         and eases in instead of starting and stopping at full speed. */
+      const w=MUSCLE_W*Math.sqrt(cfg.strength);
+      for(let m=0;m<C.M;m++){ const want=C.mRest[m]*(1+MUSCLE_RANGE*out[m]); this.tv[m]+=(w*w*(want-this.tgt[m])-2*w*this.tv[m])*DT; this.tgt[m]+=this.tv[m]*DT; }
+    } else for(let m=0;m<C.M;m++){ const want=C.mRest[m]*(1+MUSCLE_RANGE*out[m]), lim=C.mRest[m]*rate; this.tgt[m]+=clamp(want-this.tgt[m],-lim,lim); }
+    const proj=this.proj, vlim=VMAX*DT/SUB;
+    const h=DT/SUB, g=GRAV*h*h, k=Math.min(0.25, MUSCLE_K*cfg.strength), flat=task.flat, H=task.H;
+    for(let s=0;s<SUB;s++){
+      proj.fill(0);
+      const T=this.tb;
+      if(T && !T.stuck){ let vx=(T.x-T.ox)*AIR, vy=(T.y-T.oy)*AIR; const sp=Math.hypot(vx,vy), lim=25*DT/SUB; if(sp>lim){ vx*=lim/sp; vy*=lim/sp; } T.ox=T.x; T.oy=T.y; T.x+=vx; T.y+=vy+g; }
+      for(let j=0;j<J;j++){
+        let vx=(px[j]-ox[j])*AIR, vy=(py[j]-oy[j])*AIR;
+        const sp=Math.sqrt(vx*vx+vy*vy); if(sp>vlim){ vx*=vlim/sp; vy*=vlim/sp; }
+        ox[j]=px[j]; oy[j]=py[j]; px[j]+=vx; py[j]+=vy+g;
+      }
+      for(let it=0;it<ITER;it++){
+        for(let m=0,MM=this.ko?0:C.M;m<MM;m++){
+          const a=C.mA[m], b=C.mB[m], a1=C.bA[a], a2=C.bB[a], b1=C.bA[b], b2=C.bB[b];
+          const dx=(px[b1]+px[b2]-px[a1]-px[a2])*0.5, dy=(py[b1]+py[b2]-py[a1]-py[a2])*0.5;
+          const L=Math.sqrt(dx*dx+dy*dy); if(L<1e-6) continue;
+          const f=(L-this.tgt[m])/L*k*0.5, cx=dx*f, cy=dy*f;
+          px[a1]+=cx; py[a1]+=cy; px[a2]+=cx; py[a2]+=cy;
+          px[b1]-=cx; py[b1]-=cy; px[b2]-=cx; py[b2]-=cy;
+        }
+        for(let q=0;q<C.NS;q++){
+          const i=C.sA[q], j=C.sB[q], dx=px[j]-px[i], dy=py[j]-py[i];
+          const L=Math.sqrt(dx*dx+dy*dy); if(L<1e-9) continue;
+          const f=(L-C.sL[q])/L*C.sK[q]*0.5, cx=dx*f, cy=dy*f;
+          px[i]+=cx; py[i]+=cy; px[j]-=cx; py[j]-=cy;
+        }
+        for(let b=0;b<C.NB;b++){
+          const i=C.bA[b], j=C.bB[b], dx=px[j]-px[i], dy=py[j]-py[i];
+          const L=Math.sqrt(dx*dx+dy*dy); if(L<1e-9) continue;
+          const f=(L-C.bL[b])/L*0.5, cx=dx*f, cy=dy*f;
+          px[i]+=cx; py[i]+=cy; px[j]-=cx; py[j]-=cy;
+        }
+        for(let h=0;h<C.NH;h++){
+          const j=C.hJ[h], a=C.hA[h], c=C.hC[h], jx=px[j], jy=py[j];
+          let th=Math.atan2(py[c]-jy,px[c]-jx)-Math.atan2(py[a]-jy,px[a]-jx); th-=TAU*Math.floor(th/TAU);
+          const L=C.hL[h], U=C.hU[h]; if(th>=L && th<=U) continue;
+          let dL=L-th; dL-=TAU*Math.floor(dL/TAU); let dU=th-U; dU-=TAU*Math.floor(dU/TAU);
+          /* Position-based angle constraint: the gradients of the angle with respect to a, c and the hinge joint
+             sum to zero, so the correction conserves momentum instead of adding energy. */
+          const d=(dL<dU?dL:-dU)*HINGE_K;
+          const ax=px[a]-jx, ay=py[a]-jy, cx=px[c]-jx, cy=py[c]-jy, ra=ax*ax+ay*ay, rc=cx*cx+cy*cy; if(ra<1e-8||rc<1e-8) continue;
+          const gcx=-cy/rc, gcy=cx/rc, gax=ay/ra, gay=-ax/ra, gjx=-(gcx+gax), gjy=-(gcy+gay);
+          const k=d/(gcx*gcx+gcy*gcy+gax*gax+gay*gay+gjx*gjx+gjy*gjy);
+          px[c]+=gcx*k; py[c]+=gcy*k; px[a]+=gax*k; py[a]+=gay*k; px[j]+=gjx*k; py[j]+=gjy*k;
+        }
+        for(let j=0;j<J;j++){ const gh=flat?0:H(px[j]); if(py[j]<gh){ proj[j]+=gh-py[j]; py[j]=gh; } }
+        if(T && !T.stuck) this.ballCollide();
+        for(let i=0;i<balls.length;i++){
+          const B=balls[i]; if(!B.on) continue;
+          for(let j=0;j<J;j++){
+            const dx=px[j]-B.x, dy=py[j]-B.y, d2=dx*dx+dy*dy, R=B.r+0.08;
+            if(d2<R*R){ const d=Math.sqrt(d2)||1e-6, push=(R-d)/d; px[j]+=dx*push; py[j]+=dy*push; this.hitf[i]=1; }
+          }
+        }
+      }
+      /* Damping: absorb internal wobble (muscle and spring stretch, joints flapping) without slowing the body as a whole.
+         Without it the stiff muscles ring like plucked strings and every movement stutters. */
+      if(this.smooth){
+        for(let m=0,MM=this.ko?0:C.M;m<MM;m++){
+          const a=C.mA[m], b=C.mB[m], a1=C.bA[a], a2=C.bB[a], b1=C.bA[b], b2=C.bB[b];
+          let nx=(px[b1]+px[b2]-px[a1]-px[a2])*0.5, ny=(py[b1]+py[b2]-py[a1]-py[a2])*0.5; const L=Math.hypot(nx,ny); if(L<1e-6) continue; nx/=L; ny/=L;
+          const vr=((px[b1]-ox[b1]+px[b2]-ox[b2])-(px[a1]-ox[a1]+px[a2]-ox[a2]))*0.5*nx+((py[b1]-oy[b1]+py[b2]-oy[b2])-(py[a1]-oy[a1]+py[a2]-oy[a2]))*0.5*ny;
+          const d=(vr-this.tv[m]*DT/SUB)*MDAMP*0.5, ex=nx*d, ey=ny*d; // damp only deviation from the commanded motion
+          ox[a1]-=ex; oy[a1]-=ey; ox[a2]-=ex; oy[a2]-=ey; ox[b1]+=ex; oy[b1]+=ey; ox[b2]+=ex; oy[b2]+=ey;
+        }
+        for(let q=0;q<C.NS;q++){ const i=C.sA[q], j=C.sB[q]; let nx=px[j]-px[i], ny=py[j]-py[i]; const L=Math.hypot(nx,ny); if(L<1e-9) continue; nx/=L; ny/=L;
+          const vr=(px[j]-ox[j]-px[i]+ox[i])*nx+(py[j]-oy[j]-py[i]+oy[i])*ny, d=vr*SDAMP*0.5, ex=nx*d, ey=ny*d; ox[i]-=ex; oy[i]-=ey; ox[j]+=ex; oy[j]+=ey; }
+        for(let q=0;q<C.JP.length;q+=3){
+          const j=C.JP[q], a=C.JP[q+1], c=C.JP[q+2];
+          const ax=px[a]-px[j], ay=py[a]-py[j], cx=px[c]-px[j], cy=py[c]-py[j], ra=ax*ax+ay*ay, rc=cx*cx+cy*cy; if(ra<1e-8||rc<1e-8) continue;
+          const gcx=-cy/rc, gcy=cx/rc, gax=ay/ra, gay=-ax/ra, gjx=-(gcx+gax), gjy=-(gcy+gay);
+          const w=gcx*(px[c]-ox[c])+gcy*(py[c]-oy[c])+gax*(px[a]-ox[a])+gay*(py[a]-oy[a])+gjx*(px[j]-ox[j])+gjy*(py[j]-oy[j]);
+          const kk=JDAMP*w/(gcx*gcx+gcy*gcy+gax*gax+gay*gay+gjx*gjx+gjy*gjy);
+          ox[c]+=gcx*kk; oy[c]+=gcy*kk; ox[a]+=gax*kk; oy[a]+=gay*kk; ox[j]+=gjx*kk; oy[j]+=gjy*kk;
+        }
+      }
+      for(let j=0;j<J;j++){
+        const gh=flat?0:H(px[j]);
+        if(py[j]<=gh+1e-3){
+          this.contact[j]=1;
+          const sl=flat?0:slopeAt(task,px[j]), inv=1/Math.sqrt(1+sl*sl), tx=inv, ty=sl*inv, nx=-ty, ny=tx;
+          const vx=px[j]-ox[j], vy=py[j]-oy[j];
+          let vt=vx*tx+vy*ty, vn=vx*nx+vy*ny; vn=Math.max(0,vn-proj[j]*ny); vt*=(1-FRIC);
+          ox[j]=px[j]-(vt*tx+vn*nx); oy[j]=py[j]-(vt*ty+vn*ny);
+        } else this.contact[j]=0;
+      }
+      if(T && !this.foul){ const d=Math.hypot(T.x-THROW.tx,T.y-THROW.ty); if(d<this.minD) this.minD=d; if(d<THROW.tr) this.hit=true; }
+      if(T && !T.stuck && T.y<=THROW.br+1e-3){ const vx=T.x-T.ox, vy=Math.max(0,T.y-T.oy); T.ox=T.x-vx*0.97; T.oy=T.y-vy; }
+    }
+    this.measure(t+DT, balls);
+  }
+  measure(t, balls){
+    const C=this.cfg.C, px=this.px, py=this.py, H=this.cfg.task.H;
+    let cx=0,cy=0,minX=Infinity,minC=Infinity;
+    for(let j=0;j<C.J;j++){ cx+=px[j]; cy+=py[j]; if(px[j]<minX) minX=px[j]; const c=py[j]-H(px[j]); if(c<minC) minC=c; }
+    cx/=C.J; cy/=C.J;
+    if(!isFinite(cx)||!isFinite(cy)||Math.abs(cx)>1e4||Math.abs(cy)>1e4){ this.dead=true; return; }
+    this.cx=cx; this.cy=cy; this.minX=minX;
+    switch(this.cfg.key){
+      case 'running': case 'rough': this.raw=cx-this.sx; break;
+      case 'jumping': if(t>0.4) this.raw=Math.max(this.raw,minC); break;
+      case 'climbing': this.raw=Math.max(this.raw,cy-this.sy); break;
+      case 'throwing': {
+        const T=this.tb; let mxJ=-Infinity; for(let j=0;j<C.J;j++) if(px[j]>mxJ) mxJ=px[j];
+        if(!isFinite(T.x)||!isFinite(T.y)){ this.dead=true; return; }
+        if(mxJ>THROW.foul) this.foul=true;
+        this.raw=this.banked+(this.startD-this.minD)+(this.hit?5:0);
+        break;
+      }
+      case 'obstacles': {
+        for(let i=0;i<balls.length;i++){
+          const B=balls[i]; if(!B.on || this.bstate[i]) continue;
+          if(!this.hitf[i]){
+            for(let b=0;b<C.NB;b++){ if(segDist(B.x,B.y,px[C.bA[b]],py[C.bA[b]],px[C.bB[b]],py[C.bB[b]])<B.r+0.06){ this.hitf[i]=1; break; } }
+          }
+          if(this.hitf[i]){ this.bstate[i]=1; if(this.firstHit<0) this.firstHit=t; }
+          else if(B.x+B.r<minX){ this.bstate[i]=2; this.cleared++; }
+        }
+        const alive=this.firstHit<0?t:this.firstHit;
+        this.raw=this.cleared+0.25*alive/this.cfg.time;
+      }
+    }
+    /* Knockout: once the head touches the ground the creature goes limp and its result is frozen. */
+    if(this.koOn && C.head>=0 && !this.ko && t>0.25 && py[C.head]-H(px[C.head])<0.04){ this.ko=true; this.koRaw=this.raw; this.koT=t; }
+    if(this.ko) this.raw=this.koRaw>0 ? this.koRaw*KO_KEEP : this.koRaw;
+    /* Energy cost: score is the result scaled down by average effort (0 = relaxed, 1 = flat out and twitching). */
+    const f=Math.min(0.95,2*this.energyK*this.effortAvg(t));
+    this.fit = this.raw>=0 ? this.raw*(1-f) : this.raw*(1+f);
+  }
+  effortAvg(t){ return Math.min(1,this.effort/Math.max(t,DT)); }
+}
+
+/* ===================== SIM (one generation, lockstep) ===================== */
+class Sim{
+  constructor(cfg, genomes, jit, opts){
+    this.cfg=cfg; this.t=0; this.jit=jit||null; this.randPhase=!!(opts&&opts.randPhase);
+    this.balls=[]; for(let i=0;i<cfg.nBalls;i++) this.balls.push({x:99,y:0,r:0.32+0.22*(((i*0.618)+0.2)%1),on:false,t0:1.5+3*i});
+    const S=opts||(Evo&&Evo.settings)||DEFAULTS; this.energy=+(S.energy??0.5); this.ko=S.ko!==false; this.smooth=S.muscles!=='snappy';
+    this.bodies=genomes.map(g=>new Body(cfg,g,this));
+  }
+  get done(){ return this.t>=this.cfg.time-1e-9; }
+  step(){
+    for(const B of this.balls){ const dt=this.t-B.t0; B.on = dt>=0; B.x=12-6*dt; B.y=B.r; if(B.x<-30) B.on=false; }
+    for(const b of this.bodies) b.step(this.t, this.balls);
+    this.t+=DT;
+  }
+  leader(){ let bi=0,bf=-Infinity; this.bodies.forEach((b,i)=>{ if(!b.dead && b.fit>bf){ bf=b.fit; bi=i; } }); return bi; }
+}
+
+/* ===================== EVOLUTION ===================== */
+const DEFAULTS={task:'running',pop:60,time:12,islands:3,layers:1,neurons:12,strength:1,muscles:'smooth',mut:'adaptive',rate:0.08,size:0.5,sel:'tournament',elite:3,cross:true,energy:0.5,ko:true,vary:true};
+const SIG0=0.05, JIT=0.01, ISL='ABCD';
+/* Islands: the population is split into blocks that breed only among themselves, so each can settle on its own way of moving. */
+function islandBlocks(P,K){ K=Math.max(1,Math.min(K|0||1,4,Math.floor(P/5))); const n=Math.floor(P/K), out=[]; for(let k=0;k<K;k++) out.push([k*n, k===K-1?P:(k+1)*n]); return out; }
+function islandOf(i){ const B=Evo.blocks||[[0,1e9]]; for(let k=0;k<B.length;k++) if(i<B[k][1]) return k; return 0; }
+/* Every creature in a generation starts from the same slightly nudged pose; the nudge changes each generation.
+   A lucky one-off can't hold the lead, so only movements that work reliably keep winning. */
+function makeJitter(C){ const a=new Float64Array(2*C.J); for(let j=0;j<C.J;j++){ a[2*j]=gauss()*JIT; a[2*j+1]=Math.abs(gauss())*JIT; } return a; }
+const Evo={
+  start(design, S){
+    this.settings={...S}; this.cfg=makeCfg(design,S);
+    this.pop=[]; for(let i=0;i<S.pop;i++) this.pop.push(randomGenome(this.cfg.layout));
+    this.sig=Array(S.pop).fill(SIG0); this.blocks=islandBlocks(S.pop,S.islands); this.islChamp=[];
+    this.gen=1; this.history=[]; this.champs=[]; this.champJit=[]; this.record=-Infinity; this.recordGen=0; this.recordRaw=null; this.stall=0;
+    this.newSim(); onNewGeneration(true);
+  },
+  newSim(){ this.jit=this.settings.vary!==false?makeJitter(this.cfg.C):null; this.sim=new Sim(this.cfg,this.pop,this.jit);
+  },
+  select(order){
+    const P=order.length, S=this.settings; let r;
+    if(S.sel==='rank') r=Math.floor(P*(1-Math.sqrt(Math.random())));
+    else if(S.sel==='truncation') r=Math.floor(Math.random()*Math.max(2,Math.ceil(P*0.25)));
+    else { r=P; for(let i=0;i<3;i++) r=Math.min(r,Math.floor(Math.random()*P)); }
+    return this.pop[order[Math.min(r,P-1)]];
+  },
+  crossover(a,b){
+    const c=new Float32Array(a.length), lay=this.cfg.layout;
+    for(const L of lay.layers){ for(let j=0;j<L.nOut;j++){ const src=Math.random()<0.5?a:b, o=L.off+j*(L.nIn+1); for(let i=0;i<=L.nIn;i++) c[o+i]=src[o+i]; } }
+    c[lay.nW]=Math.random()<0.5?a[lay.nW]:b[lay.nW];
+    return c;
+  },
+  /* Adaptive: every gene moves a little, by a step size the creature carries and passes on. Step sizes that
+     produce winners get inherited, so steps stay large while big gains exist and shrink to fine-tune. */
+  mutate(g,sig){
+    const S=this.settings;
+    if(S.mut==='classic'){
+      for(let i=0;i<g.length;i++) if(Math.random()<S.rate){ g[i]+=gauss()*S.size; if(Math.random()<0.05) g[i]=gauss(); g[i]=clamp(g[i],-8,8); }
+      return sig;
+    }
+    const s=clamp(sig*Math.exp(gauss()/Math.sqrt(g.length)),0.002,0.6);
+    for(let i=0;i<g.length;i++) g[i]=clamp(g[i]+gauss()*s,-8,8);
+    return s;
+  },
+  endGeneration(){
+    const bodies=this.sim.bodies, P=bodies.length;
+    const fits=bodies.map(b=>b.dead?-1e9:b.fit);
+    const order=[...fits.keys()].sort((a,b)=>fits[b]-fits[a]);
+    const alive=fits.filter(f=>f>-1e8).sort((a,b)=>a-b);
+    const best=fits[order[0]], avg=alive.length?alive.reduce((s,v)=>s+v,0)/alive.length:0;
+    const med=alive.length?alive[Math.floor(alive.length/2)]:0;
+    const bestRaw=bodies[order[0]].raw;
+    const sig=this.sig||Array(P).fill(SIG0), stepNow=sig[order[0]]??SIG0;
+    if(!this.blocks) this.blocks=islandBlocks(P,1);
+    const islOrd=this.blocks.map(([a,b])=>{ const o=[]; for(let i=a;i<b;i++) o.push(i); return o.sort((x,y)=>fits[y]-fits[x]); });
+    const isl=islOrd.map(o=>fits[o[0]]);
+    this.islChamp=islOrd.map(o=>Float32Array.from(this.pop[o[0]]));
+    let maxRaw=-Infinity; for(const b of bodies) if(!b.dead && b.raw>maxRaw) maxRaw=b.raw;
+    this.history.push({best,avg,med,raw:bestRaw,step:stepNow,isl,maxRaw}); this.champs.push(Float32Array.from(this.pop[order[0]])); this.champJit.push(this.jit);
+    if(best>this.record){ this.record=best; this.recordGen=this.gen; this.recordRaw=bestRaw; this.stall=0; } else this.stall++;
+    const S=this.settings, next=[], nsig=[], idx=new Map(this.pop.map((g,i)=>[g,i]));
+    const xr=S.mut==='classic'?0.7:0.3;
+    this.blocks.forEach(([a,b],k)=>{
+      const ord=islOrd[k], size=b-a, end=next.length+size;
+      for(let e=0;e<Math.min(S.elite,size-1);e++){ next.push(Float32Array.from(this.pop[ord[e]])); nsig.push(sig[ord[e]]??SIG0); }
+      while(next.length<end){
+        const p1=this.select(ord), ps=sig[idx.get(p1)]??SIG0;
+        const child = S.cross && Math.random()<xr ? this.crossover(p1,this.select(ord)) : Float32Array.from(p1);
+        nsig.push(this.mutate(child,ps)); next.push(child);
+      }
+    });
+    this.pop=next; this.sig=nsig; this.gen++; this.newSim();
+    onNewGeneration(false);
+  }
+};
+
+/* ===================== PERSISTENCE ===================== */
+const r4 = a => Array.from(a, v=>Math.round(v*1e4)/1e4);
+function serializeRun(full){
+  const champs={};
+  Evo.champs.forEach((c,i)=>{ if(full || i===Evo.recordGen-1 || i===Evo.champs.length-1 || i%10===0) champs[i]=r4(c); });
+  const jits={}; Object.keys(champs).forEach(i=>{ if(Evo.champJit[i]) jits[i]=r4(Evo.champJit[i]); });
+  return {v:1, design:Evo.cfg.design, settings:Evo.settings, gen:Evo.gen, pop:Evo.pop.map(r4), sig:(Evo.sig||[]).map(x=>Math.round(x*1e5)/1e5), jits, stall:Evo.stall,
+    hist:Evo.history.map(h=>[h.best,h.avg,h.med,h.raw??h.best,h.step??0].map(v=>Math.round(v*1e5)/1e5)),
+    histI:Evo.history.map(h=>h.isl?h.isl.map(v=>Math.round(v*1e4)/1e4):null), islChamp:(Evo.islChamp||[]).map(r4), champs, record:Evo.record, recordGen:Evo.recordGen, recordRaw:Evo.recordRaw};
+}
+function loadRun(o){
+  if(!o || o.v!==1 || !o.design || !o.settings || !Array.isArray(o.pop)) throw new Error('This text is not a Creature Evolution Lab run.');
+  normDesign(o.design);
+  const err=validateDesign(o.design); if(err) throw new Error(err);
+  const S={...DEFAULTS,...o.settings}; if(o.settings.islands==null) S.islands=1;
+  const cfg=makeCfg(o.design,S);
+  const pop=o.pop.map(a=>Float32Array.from(a));
+  if(!pop.length || pop.some(g=>g.length!==cfg.layout.nGenes)) throw new Error('The saved brains do not match this creature. The run may be from an older version.');
+  Evo.settings=S; Evo.cfg=cfg; Evo.pop=pop; Evo.gen=o.gen||1;
+  Evo.history=(o.hist||[]).map(h=>({best:h[0],avg:h[1],med:h[2],raw:h[3]??h[0],step:h[4]||null}));
+  Evo.champs=Evo.history.map((_,i)=>o.champs&&o.champs[i]?Float32Array.from(o.champs[i]):null);
+  Evo.champJit=Evo.history.map((_,i)=>o.jits&&o.jits[i]&&o.jits[i].length===2*cfg.C.J?Float64Array.from(o.jits[i]):null);
+  Evo.sig=Array.isArray(o.sig)&&o.sig.length===pop.length?o.sig.slice():Array(pop.length).fill(SIG0); Evo.stall=o.stall||0;
+  Evo.blocks=islandBlocks(pop.length,S.islands);
+  (o.histI||[]).forEach((a,i)=>{ if(a&&Evo.history[i]) Evo.history[i].isl=a; });
+  Evo.islChamp=Array.isArray(o.islChamp)&&o.islChamp.length===Evo.blocks.length&&o.islChamp.every(a=>a.length===cfg.layout.nGenes)?o.islChamp.map(a=>Float32Array.from(a)):[];
+  Evo.record=o.record??-Infinity; Evo.recordGen=o.recordGen||0; Evo.recordRaw=o.recordRaw??(Evo.recordGen?Evo.history[Evo.recordGen-1].raw:null);
+  Evo.newSim(); onNewGeneration(true);
+}
+function autosave(){ if(Evo.cfg) store.set('cel.run', serializeRun(false)); }
+
+/* ===================== THEME COLORS FOR CANVAS ===================== */
+const COL={};
+function readColors(){
+  const cs=getComputedStyle(document.documentElement);
+  ['bg','panel','stage','ink','muted','line','accent','bone','joint','contract','extend','ground','ground-line','ghost','ball','spring','slime','slimeline','slimeko','shadow','eye','pupil','isl0','isl1','isl2','isl3'].forEach(k=>COL[k]=cs.getPropertyValue('--'+k).trim());
+  COL.rgbC=hexRgb(COL.contract); COL.rgbE=hexRgb(COL.extend); COL.rgbA=hexRgb(COL.accent);
+  drawChart(); ED.dirty=true; if(typeof drawAllThumbs==='function' && COL.bone) drawAllThumbs();
+}
+function hexRgb(h){ h=h.replace('#',''); if(h.length===3) h=h.split('').map(c=>c+c).join(''); const n=parseInt(h,16); return [n>>16&255,n>>8&255,n&255]; }
+function rgba(c,a){ return `rgba(${c[0]},${c[1]},${c[2]},${a})`; }
+function muscleColor(v,a=1){ const c=v<0?COL.rgbC:COL.rgbE, k=Math.min(1,Math.abs(v)); return rgba(c, a*(0.35+0.65*k)); }
+const MONO='"JetBrains Mono", ui-monospace, monospace';
+const SPRING_W=[1.5,2.4,3.4], SPRING_NAMES=['Soft','Medium','Stiff'];
+function drawHeadIcon(ctx,x,y,r,hl){
+  ctx.fillStyle=COL.slime; ctx.strokeStyle=hl?COL.accent:COL.slimeline; ctx.lineWidth=hl?3:2;
+  ctx.beginPath(); ctx.arc(x,y,r,0,TAU); ctx.fill(); ctx.stroke();
+  drawEyes(ctx,x,y,r,1,0,0,1,false,false);
+}
+/* Two eyes in side view. face: ±1 facing direction; lx,ly: look direction in screen space (-1..1). */
+function drawEyes(ctx,hx,hy,r,face,lx,ly,wide,blink,ko){
+  const er=r*0.4*wide;
+  const eyes=[[hx-face*r*0.06,hy-r*0.28,0.82],[hx+face*r*0.4,hy-r*0.16,1]];
+  for(const [ex,ey,sc] of eyes){
+    const rr=er*sc;
+    if(ko){ ctx.strokeStyle=COL.pupil; ctx.lineWidth=Math.max(1.5,rr*0.35); ctx.lineCap='round'; const k=rr*0.6;
+      ctx.beginPath(); ctx.moveTo(ex-k,ey-k); ctx.lineTo(ex+k,ey+k); ctx.moveTo(ex+k,ey-k); ctx.lineTo(ex-k,ey+k); ctx.stroke(); continue; }
+    if(blink){ ctx.strokeStyle=COL.pupil; ctx.lineWidth=Math.max(1.5,rr*0.3); ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(ex-rr*0.9,ey+rr*0.1); ctx.quadraticCurveTo(ex,ey+rr*0.55,ex+rr*0.9,ey+rr*0.1); ctx.stroke(); continue; }
+    ctx.fillStyle=COL.eye; ctx.strokeStyle=COL.pupil; ctx.lineWidth=Math.max(1,rr*0.14);
+    ctx.beginPath(); ctx.arc(ex,ey,rr,0,TAU); ctx.fill(); ctx.stroke();
+    const pr=rr*0.5, ox=(face*0.25+lx*0.45)*rr, oy=ly*0.45*rr;
+    ctx.fillStyle=COL.pupil; ctx.beginPath(); ctx.arc(ex+ox,ey+oy,pr,0,TAU); ctx.fill();
+    ctx.fillStyle=COL.eye; ctx.beginPath(); ctx.arc(ex+ox-pr*0.35,ey+oy-pr*0.35,pr*0.32,0,TAU); ctx.fill();
+  }
+}
+/* ---------- Slime: particles with their own inertia, pulled toward anchors on the skeleton ---------- */
+function slimeAnchors(b,S){
+  const C=b.cfg.C, defs=C.slime.defs, px=b.px, py=b.py;
+  for(let i=0;i<defs.length;i++){ const d=defs[i];
+    if(d.j>=0){ S.ax[i]=px[d.j]; S.ay[i]=py[d.j]; continue; }
+    let sx=0, sy=0; for(const f of d.fr){ const a=C.bA[f[0]], c=C.bB[f[0]], ex=px[c]-px[a], ey=py[c]-py[a]; sx+=px[a]+f[1]*ex-f[2]*ey; sy+=py[a]+f[1]*ey+f[2]*ex; }
+    S.ax[i]=sx/d.fr.length; S.ay[i]=sy/d.fr.length; }
+}
+function slimeStep(b,dt){
+  const C=b.cfg.C, defs=C.slime.defs, n=defs.length, H=b.cfg.task.H;
+  let S=b._slime;
+  if(!S){ S=b._slime={n,x:new Float64Array(n),y:new Float64Array(n),ox:new Float64Array(n),oy:new Float64Array(n),ax:new Float64Array(n),ay:new Float64Array(n),R:Float64Array.from(defs,d=>d.R)};
+    slimeAnchors(b,S); S.x.set(S.ax); S.y.set(S.ay); S.ox.set(S.ax); S.oy.set(S.ay); return S; }
+  slimeAnchors(b,S); if(!dt) return S;
+  const steps=Math.max(1,Math.round(dt*120)), h=dt/steps, g=9.81*h*h, k=b.ko?0.012:0.09, damp=b.ko?0.96:0.9;
+  for(let st=0;st<steps;st++) for(let i=0;i<n;i++){
+    let x=S.x[i], y=S.y[i]; const vx=(x-S.ox[i])*damp, vy=(y-S.oy[i])*damp; S.ox[i]=x; S.oy[i]=y;
+    x+=vx+(S.ax[i]-x)*k; y+=vy-g+(S.ay[i]-y)*k;
+    const dx=x-S.ax[i], dy=y-S.ay[i], dd=Math.hypot(dx,dy), mx=S.R[i]*(b.ko?1.6:0.9); if(dd>mx){ x=S.ax[i]+dx/dd*mx; y=S.ay[i]+dy/dd*mx; }
+    const gh=H(x)+S.R[i]*0.18; if(y<gh){ y=gh; S.ox[i]=x-(x-S.ox[i])*0.5; S.oy[i]=y; }
+    S.x[i]=x; S.y[i]=y;
+  }
+  return S;
+}
+let FIELD=new Float32Array(1);
+/* Metaball surface traced with marching squares; one Path2D for the fill so neighbouring cells never show seams. */
+function slimePaths(S,X,Y,res){
+  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+  for(let i=0;i<S.n;i++){ const r=S.R[i]; x0=Math.min(x0,S.x[i]-r); x1=Math.max(x1,S.x[i]+r); y0=Math.min(y0,S.y[i]-r); y1=Math.max(y1,S.y[i]+r); }
+  const h=Math.max(res,Math.max(x1-x0,y1-y0)/110), nx=Math.ceil((x1-x0)/h)+2, ny=Math.ceil((y1-y0)/h)+2;
+  if(FIELD.length<nx*ny) FIELD=new Float32Array(nx*ny*2); const F=FIELD; F.fill(0,0,nx*ny);
+  for(let i=0;i<S.n;i++){ const r=S.R[i], r2=r*r, cx=S.x[i], cy=S.y[i];
+    const ia=Math.max(0,Math.floor((cx-r-x0)/h)), ib=Math.min(nx-1,Math.ceil((cx+r-x0)/h)), ja=Math.max(0,Math.floor((cy-r-y0)/h)), jb=Math.min(ny-1,Math.ceil((cy+r-y0)/h));
+    for(let j=ja;j<=jb;j++){ const dy=y0+j*h-cy, dy2=dy*dy; if(dy2>=r2) continue; const row=j*nx;
+      for(let ii=ia;ii<=ib;ii++){ const dx=x0+ii*h-cx, q=(dx*dx+dy2)/r2; if(q<1){ const w=1-q; F[row+ii]+=w*w; } } } }
+  const T=0.3, fill=new Path2D(), edge=new Path2D();
+  const cx=[0,1,1,0], cy=[0,0,1,1];
+  for(let j=0;j<ny-1;j++) for(let i=0;i<nx-1;i++){
+    const v=[F[j*nx+i],F[j*nx+i+1],F[(j+1)*nx+i+1],F[(j+1)*nx+i]];
+    const inn=(v[0]>=T)+(v[1]>=T)+(v[2]>=T)+(v[3]>=T); if(!inn) continue;
+    const bx=x0+i*h, by=y0+j*h;
+    if(inn===4){ fill.rect(X(bx),Y(by+h),X(bx+h)-X(bx),Y(by)-Y(by+h)); continue; }
+    const pts=[], cr=[];
+    for(let k=0;k<4;k++){ const k2=(k+1)&3, a=v[k], c=v[k2];
+      if(a>=T) pts.push([bx+cx[k]*h,by+cy[k]*h]);
+      if((a>=T)!==(c>=T)){ const t=(T-a)/(c-a), P=[bx+(cx[k]+(cx[k2]-cx[k])*t)*h, by+(cy[k]+(cy[k2]-cy[k])*t)*h]; pts.push(P); cr.push(P); } }
+    fill.moveTo(X(pts[0][0]),Y(pts[0][1])); for(let k=1;k<pts.length;k++) fill.lineTo(X(pts[k][0]),Y(pts[k][1])); fill.closePath();
+    for(let k=0;k+1<cr.length;k+=2){ edge.moveTo(X(cr[k][0]),Y(cr[k][1])); edge.lineTo(X(cr[k+1][0]),Y(cr[k+1][1])); }
+  }
+  return {fill,edge,top:y1,bottom:y0};
+}
+/* The followed creature. Skeleton first, then translucent slime over it, then the eyes riding the slime. */
+function drawCreature(ctx,b,X,Y,s,o){
+  const C=b.cfg.C, px=b.px, py=b.py, out=b.acts[b.acts.length-1];
+  const vx=(b.cx-b.pcx)/DT, vy=(b.cy-b.pcy)/DT;
+  b._vx=(b._vx??0)*0.85+vx*0.15; b._vy=(b._vy??0)*0.85+vy*0.15;
+  if(b._face===undefined) b._face=1; if(b._vx>0.25) b._face=1; else if(b._vx<-0.25) b._face=-1;
+  let air=1; for(let j=0;j<C.J;j++) if(b.contact[j]){ air=0; break; }
+  b._wide=(b._wide??1)*0.85+(air?1.28:1)*0.15;
+  if(b._seed===undefined) b._seed=Math.random();
+  ctx.lineCap='round'; ctx.lineJoin='round';
+  const slimeOn=o.slime;
+  // skeleton
+  if(o.muscles) for(let m=0;m<C.M;m++){
+    const a=C.mA[m], bb=C.mB[m];
+    const ax=(px[C.bA[a]]+px[C.bB[a]])/2, ay=(py[C.bA[a]]+py[C.bB[a]])/2, bx=(px[C.bA[bb]]+px[C.bB[bb]])/2, by=(py[C.bA[bb]]+py[C.bB[bb]])/2;
+    ctx.strokeStyle=muscleColor(out[m]); ctx.lineWidth=Math.max(3,s*0.07)*(1+0.4*Math.max(0,-out[m]));
+    ctx.beginPath(); ctx.moveTo(X(ax),Y(ay)); ctx.lineTo(X(bx),Y(by)); ctx.stroke();
+  }
+  if(o.springs) for(let q=0;q<C.NS;q++){ const a=C.sA[q], c=C.sB[q]; drawSpring(ctx,X(px[a]),Y(py[a]),X(px[c]),Y(py[c]),Math.max(1.2,SPRING_W[C.sT[q]]*s/70),COL.spring,Math.max(2.5,s*0.045)); }
+  ctx.strokeStyle=COL.bone; ctx.lineWidth=slimeOn?Math.max(2.5,s*0.05):Math.max(4,s*0.085);
+  ctx.beginPath(); for(let k=0;k<C.NB;k++){ const a=C.bA[k],c=C.bB[k]; ctx.moveTo(X(px[a]),Y(py[a])); ctx.lineTo(X(px[c]),Y(py[c])); } ctx.stroke();
+  const jr=slimeOn?Math.max(2.5,s*0.045):Math.max(4,s*0.075);
+  for(let j=0;j<C.J;j++){ ctx.fillStyle=COL.joint; ctx.strokeStyle=b.contact[j]?COL.ink:COL.bone; ctx.lineWidth=b.contact[j]?2.5:1.5; ctx.beginPath(); ctx.arc(X(px[j]),Y(py[j]),jr,0,TAU); ctx.fill(); ctx.stroke(); }
+  let hx, hy, hr;
+  if(slimeOn){
+    const S=slimeStep(b,o.dt), P=slimePaths(S,X,Y,Math.max(0.025,2.2/s));
+    ctx.save();
+    // keep the slime above the ground so it squashes flat where it rests
+    const clip=new Path2D(); clip.moveTo(-10,-10); clip.lineTo(o.W+10,-10);
+    if(o.task.flat){ clip.lineTo(o.W+10,Y(0)); clip.lineTo(-10,Y(0)); }
+    else { for(let x=o.wr;x>=o.wl;x-=0.08) clip.lineTo(X(x),Y(o.task.H(x))); }
+    clip.closePath(); ctx.clip(clip);
+    const base=hexRgb(b.ko?COL.slimeko:(o.color||COL.slime));
+    ctx.fillStyle=rgba(base,0.62); ctx.fill(P.fill);
+    ctx.save(); ctx.clip(P.fill);
+    const gr=ctx.createLinearGradient(0,Y(P.top),0,Y(P.bottom));
+    gr.addColorStop(0,'rgba(255,255,255,0.38)'); gr.addColorStop(0.35,'rgba(255,255,255,0.06)'); gr.addColorStop(1,rgba(base,0.35));
+    ctx.fillStyle=gr; ctx.fillRect(0,Y(P.top)-4,o.W,Y(P.bottom)-Y(P.top)+8);
+    ctx.restore();
+    ctx.strokeStyle=rgba(hexRgb(COL.slimeline),0.85); ctx.lineWidth=Math.max(1.5,s*0.02); ctx.stroke(P.edge);
+    ctx.restore();
+    if(C.eyeJ>=0){ hx=X(S.x[C.eyeJ]); hy=Y(S.y[C.eyeJ]); hr=s*(C.head>=0?0.2:0.15);
+      // glint on the head blob
+      ctx.fillStyle='rgba(255,255,255,0.55)'; ctx.beginPath(); ctx.ellipse(hx-b._face*hr*0.55,hy-hr*0.75,hr*0.22,hr*0.12,-0.5*b._face,0,TAU); ctx.fill(); }
+  } else if(C.eyeJ>=0){
+    hx=X(px[C.eyeJ]); hy=Y(py[C.eyeJ]); hr=Math.max(7,s*0.19);
+    ctx.fillStyle=b.ko?COL.slimeko:(o.color||COL.slime); ctx.strokeStyle=COL.slimeline; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(hx,hy,hr,0,TAU); ctx.fill(); ctx.stroke();
+  }
+  if(C.eyeJ>=0){
+    const sp=Math.hypot(b._vx,b._vy), k=Math.min(1,sp/1.5)/(sp||1);
+    const now=performance.now()/1000, period=2.8+b._seed*2.5, blink=((now+b._seed*7)%period)<0.13;
+    drawEyes(ctx,hx,hy,hr,b._face,b._vx*k,-b._vy*k,b._wide,blink,b.ko);
+  }
+}
+function drawSpring(ctx,x1,y1,x2,y2,w,color,amp){
+  const dx=x2-x1, dy=y2-y1, L=Math.hypot(dx,dy)||1, nx=-dy/L, ny=dx/L, n=12;
+  ctx.strokeStyle=color; ctx.lineWidth=w; ctx.lineJoin='round'; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(x1,y1);
+  ctx.lineTo(x1+dx*0.12,y1+dy*0.12);
+  for(let i=1;i<n;i++){ const t=0.12+0.76*i/n, s=(i%2?1:-1)*amp; ctx.lineTo(x1+dx*t+nx*s, y1+dy*t+ny*s); }
+  ctx.lineTo(x1+dx*0.88,y1+dy*0.88); ctx.lineTo(x2,y2); ctx.stroke();
+}
+
+function fitCanvas(cv){
+  const r=cv.getBoundingClientRect(), d=window.devicePixelRatio||1;
+  const w=Math.max(1,Math.round(r.width*d)), h=Math.max(1,Math.round(r.height*d));
+  if(cv.width!==w||cv.height!==h){ cv.width=w; cv.height=h; }
+  const ctx=cv.getContext('2d'); ctx.setTransform(d,0,0,d,0,0);
+  return {ctx, W:r.width, H:r.height};
+}
+
+/* ===================== EDITOR ===================== */
+const ED={ d:normDesign(clone(PRESETS[0])), tool:'bone', snap:true, drag:null, hover:null, undo:[], dirty:true, zoom:1, springK:1 };
+const edCv=$('#ed-canvas');
+const HINTS={
+  joint:'<b>Joint:</b> click to place a joint. Drag an existing joint to move it.',
+  bone:'<b>Bone:</b> drag from a joint to another joint, or into empty space to grow a new one.',
+  muscle:'<b>Muscle:</b> drag from one bone to another. The muscle pulls on both bones’ midpoints.',
+  head:'<b>Head:</b> click the joint that should be the head. It gets the eyes and a sense of its own height, and if it touches the ground the creature is knocked out. Click it again to remove it.',
+  spring:'<b>Spring:</b> drag from one joint to another to add an elastic tendon. Click an existing spring to change its stiffness.',
+  hinge:'<b>Hinge:</b> click a knee or elbow to limit it to bending one way. Click again to flip the side, a third time to remove it. Where several bones meet, drag from one bone to the other.',
+  move:'<b>Move:</b> drag joints to reshape the body.',
+  delete:'<b>Delete:</b> click a joint, bone or muscle to remove it.'
+};
+function edView(){ const r=edCv.getBoundingClientRect(); const s=Math.min(r.width/7.5, r.height/5.3)*ED.zoom; return {s, ox:r.width/2, oy:r.height*0.84}; }
+function toW(e){ const r=edCv.getBoundingClientRect(), v=edView(); return [(e.clientX-r.left-v.ox)/v.s, (v.oy-(e.clientY-r.top))/v.s]; }
+function snapP(p){ if(!ED.snap) return [p[0], Math.max(0,p[1])]; return [Math.round(p[0]*10)/10, Math.max(0,Math.round(p[1]*10)/10)]; }
+function boneMid(b){ const d=ED.d, B=d.bones[b], a=d.joints[B[0]], c=d.joints[B[1]]; return [(a[0]+c[0])/2,(a[1]+c[1])/2]; }
+function hitJoint(p){ let bi=-1,bd=0.17; ED.d.joints.forEach((j,i)=>{ const d=Math.hypot(j[0]-p[0],j[1]-p[1]); if(d<bd){bd=d;bi=i;} }); return bi; }
+function hitBone(p){ let bi=-1,bd=0.12; ED.d.bones.forEach((b,i)=>{ const a=ED.d.joints[b[0]],c=ED.d.joints[b[1]]; const d=segDist(p[0],p[1],a[0],a[1],c[0],c[1]); if(d<bd){bd=d;bi=i;} }); return bi; }
+function hitSpring(p){ let bi=-1,bd=0.1; ED.d.springs.forEach((sp,i)=>{ const a=ED.d.joints[sp[0]],c=ED.d.joints[sp[1]]; const d=segDist(p[0],p[1],a[0],a[1],c[0],c[1]); if(d<bd){bd=d;bi=i;} }); return bi; }
+function cycleHinge(j){
+  const d=ED.d;
+  const bs=[]; d.bones.forEach((b,i)=>{ if(b[0]===j||b[1]===j) bs.push(i); });
+  const hs=[]; d.hinges.forEach((h,i)=>{ const g=hingeGeom(d.joints,d.bones,h); if(g&&g.j===j) hs.push(i); });
+  if(hs.length){ pushUndo(); const i=hs[hs.length-1]; if(!d.hinges[i][2]) d.hinges[i][2]=1; else d.hinges.splice(i,1); return edChanged(); }
+  if(bs.length===2){ pushUndo(); d.hinges.push([bs[0],bs[1],0]); return edChanged(); }
+  edChanged(); flashMsg(bs.length<2 ? 'A hinge goes on a joint where two bones meet.' : 'Several bones meet here. Drag from one bone to another to choose which pair gets the hinge.');
+}
+function hitMuscle(p){ let bi=-1,bd=0.1; ED.d.muscles.forEach((m,i)=>{ const a=boneMid(m[0]),c=boneMid(m[1]); const d=segDist(p[0],p[1],a[0],a[1],c[0],c[1]); if(d<bd){bd=d;bi=i;} }); return bi; }
+function pushUndo(){ ED.undo.push(JSON.stringify(ED.d)); if(ED.undo.length>80) ED.undo.shift(); }
+function edChanged(){ ED.dirty=true; updateEdPanel(); }
+function delJoint(j){ const d=ED.d; const dead=new Set(); d.bones.forEach((b,i)=>{ if(b[0]===j||b[1]===j) dead.add(i); }); delBones(dead); d.joints.splice(j,1); d.bones.forEach(b=>{ if(b[0]>j)b[0]--; if(b[1]>j)b[1]--; });
+  d.springs=d.springs.filter(sp=>sp[0]!==j&&sp[1]!==j); d.springs.forEach(sp=>{ if(sp[0]>j)sp[0]--; if(sp[1]>j)sp[1]--; });
+  if(d.head===j) d.head=-1; else if(d.head>j) d.head--; }
+function delBones(set){ const d=ED.d; d.muscles=d.muscles.filter(m=>!set.has(m[0])&&!set.has(m[1])); d.hinges=d.hinges.filter(h=>!set.has(h[0])&&!set.has(h[1]));
+  const map=[]; let k=0; d.bones.forEach((b,i)=>{ map[i]=set.has(i)?-1:k++; }); d.bones=d.bones.filter((b,i)=>!set.has(i));
+  d.muscles.forEach(m=>{ m[0]=map[m[0]]; m[1]=map[m[1]]; }); d.hinges.forEach(h=>{ h[0]=map[h[0]]; h[1]=map[h[1]]; }); }
+function addBone(a,b){ if(a===b) return false; if(ED.d.bones.some(x=>(x[0]===a&&x[1]===b)||(x[0]===b&&x[1]===a))) return false; ED.d.bones.push([a,b]); return true; }
+
+edCv.addEventListener('pointerdown',e=>{
+  edCv.setPointerCapture(e.pointerId); const p=toW(e), d=ED.d, t=ED.tool;
+  if(t==='head'){ const j=hitJoint(p); if(j>=0){ pushUndo(); d.head = d.head===j ? -1 : j; edChanged(); } return; }
+  if(t==='delete'){
+    let j=hitJoint(p); if(j>=0){ pushUndo(); delJoint(j); return edChanged(); }
+    let m=hitMuscle(p); if(m>=0){ pushUndo(); d.muscles.splice(m,1); return edChanged(); }
+    let q=hitSpring(p); if(q>=0){ pushUndo(); d.springs.splice(q,1); return edChanged(); }
+    let b=hitBone(p); if(b>=0){ pushUndo(); delBones(new Set([b])); return edChanged(); }
+    return;
+  }
+  if(t==='joint'||t==='move'){
+    const j=hitJoint(p);
+    if(j>=0){ pushUndo(); ED.drag={type:'move', j}; return; }
+    if(t==='joint'){ if(d.joints.length>=40) return flashMsg('That is the 40-joint limit.'); pushUndo(); d.joints.push(snapP(p)); edChanged(); }
+    return;
+  }
+  if(t==='bone'){
+    let j=hitJoint(p);
+    if(j<0){ if(d.joints.length>=40) return; pushUndo(); d.joints.push(snapP(p)); j=d.joints.length-1; ED.drag={type:'bone',from:j,p,made:true}; edChanged(); }
+    else { pushUndo(); ED.drag={type:'bone',from:j,p}; }
+    return;
+  }
+  if(t==='muscle'){ const b=hitBone(p); if(b>=0) ED.drag={type:'muscle',from:b,p}; }
+  if(t==='spring'){
+    const j=hitJoint(p); if(j>=0){ ED.drag={type:'spring',from:j,p}; return; }
+    const q=hitSpring(p); if(q>=0){ pushUndo(); d.springs[q][2]=((d.springs[q][2]|0)+1)%3; edChanged(); const m=$('#ed-msg'); m.textContent='Spring set to '+SPRING_NAMES[d.springs[q][2]].toLowerCase()+'.'; m.className='msg'; }
+  }
+  if(t==='hinge'){
+    const j=hitJoint(p); if(j>=0) return cycleHinge(j);
+    const b=hitBone(p); if(b>=0) ED.drag={type:'hinge',from:b,p};
+  }
+});
+edCv.addEventListener('pointermove',e=>{
+  const p=toW(e), D=ED.drag;
+  if(D){
+    if(D.type==='move'){ ED.d.joints[D.j]=snapP(p); }
+    else D.p=p;
+    ED.dirty=true; return;
+  }
+  const t=ED.tool; let hv=null;
+  if(t==='delete'){ const j=hitJoint(p); if(j>=0) hv={k:'j',i:j}; else { const m=hitMuscle(p); if(m>=0) hv={k:'m',i:m}; else { const b=hitBone(p); if(b>=0) hv={k:'b',i:b}; } } }
+  else if(t==='muscle'){ const b=hitBone(p); if(b>=0) hv={k:'b',i:b}; }
+  else if(t==='spring'){ const j=hitJoint(p); if(j>=0) hv={k:'j',i:j}; else { const q=hitSpring(p); if(q>=0) hv={k:'s',i:q}; } }
+  else if(t==='hinge'){ const j=hitJoint(p); if(j>=0) hv={k:'j',i:j}; else { const b=hitBone(p); if(b>=0) hv={k:'b',i:b}; } }
+  else { const j=hitJoint(p); if(j>=0) hv={k:'j',i:j}; }
+  if(JSON.stringify(hv)!==JSON.stringify(ED.hover)){ ED.hover=hv; ED.dirty=true; }
+});
+edCv.addEventListener('pointerup',e=>{
+  const D=ED.drag; ED.drag=null; if(!D){ return; }
+  const p=toW(e), d=ED.d;
+  if(D.type==='bone'){
+    let j=hitJoint(p);
+    if(j<0){ const sp=snapP(p), a=d.joints[D.from]; if(Math.hypot(sp[0]-a[0],sp[1]-a[1])>0.15 && d.joints.length<40){ d.joints.push(sp); j=d.joints.length-1; } }
+    if(j>=0 && d.bones.length<60) addBone(D.from,j);
+    else if(D.made){ d.joints.pop(); }
+  } else if(D.type==='muscle'){
+    const b=hitBone(p);
+    if(b>=0 && b!==D.from && !d.muscles.some(m=>(m[0]===D.from&&m[1]===b)||(m[0]===b&&m[1]===D.from)) && d.muscles.length<40){ pushUndo(); d.muscles.push([D.from,b]); }
+  } else if(D.type==='spring'){
+    const j=hitJoint(p);
+    if(j>=0 && j!==D.from){
+      if(d.springs.some(sp=>(sp[0]===D.from&&sp[1]===j)||(sp[0]===j&&sp[1]===D.from))){ edChanged(); return flashMsg('Those joints already have a spring.'); }
+      if(d.bones.some(b=>(b[0]===D.from&&b[1]===j)||(b[0]===j&&b[1]===D.from))){ edChanged(); return flashMsg('A bone already holds those joints rigid, so a spring there would do nothing.'); }
+      if(d.springs.length<40){ pushUndo(); d.springs.push([D.from,j,ED.springK]); }
+    }
+  } else if(D.type==='hinge'){
+    const b=hitBone(p);
+    if(b>=0 && b!==D.from){
+      const h=[D.from,b,0];
+      if(!hingeGeom(d.joints,d.bones,h)){ edChanged(); return flashMsg('Those bones don\u2019t meet at a joint. A hinge joins two bones that share one.'); }
+      const g=hingeGeom(d.joints,d.bones,h);
+      if(d.hinges.some(x=>{ const gx=hingeGeom(d.joints,d.bones,x); return gx&&gx.j===g.j&&((x[0]===h[0]&&x[1]===h[1])||(x[0]===h[1]&&x[1]===h[0])); })){ edChanged(); return flashMsg('That pair already has a hinge. Click the joint to flip or remove it.'); }
+      pushUndo(); d.hinges.push(h);
+    }
+  }
+  edChanged();
+});
+function setTool(t){ ED.tool=t; $('#spring-k').hidden=t!=='spring'; $$('.tool[data-tool]').forEach(b=>b.setAttribute('aria-pressed', b.dataset.tool===t)); $('#ed-hint').innerHTML=HINTS[t]; edCv.style.cursor=t==='delete'?'not-allowed':t==='move'?'grab':'crosshair'; }
+$$('.tool[data-tool]').forEach(b=>b.addEventListener('click',()=>setTool(b.dataset.tool)));
+$('#ed-undo').addEventListener('click',()=>{ const s=ED.undo.pop(); if(s){ ED.d=JSON.parse(s); edChanged(); } });
+$('#ed-clear').addEventListener('click',()=>{ pushUndo(); ED.d={name:ED.d.name,joints:[],bones:[],muscles:[],springs:[],hinges:[],head:-1}; edChanged(); });
+function setSpringK(k){ ED.springK=k; $$('#spring-k button').forEach(b=>b.setAttribute('aria-pressed', String(+b.dataset.k===k))); }
+$$('#spring-k button').forEach(b=>b.addEventListener('click',()=>setSpringK(+b.dataset.k)));
+$('#ed-snap').addEventListener('change',e=>ED.snap=e.target.checked);
+$('#ed-name').addEventListener('input',e=>{ ED.d.name=e.target.value; });
+
+function drawEditor(){
+  ED.dirty=false;
+  const {ctx,W,H}=fitCanvas(edCv), v=edView(), d=ED.d;
+  const X=x=>v.ox+x*v.s, Y=y=>v.oy-y*v.s;
+  ctx.fillStyle=COL.stage; ctx.fillRect(0,0,W,H);
+  // grid
+  ctx.lineWidth=1;
+  const x0=Math.floor(-v.ox/v.s*2)/2, x1=(W-v.ox)/v.s, y1=v.oy/v.s;
+  for(let x=x0;x<=x1;x+=0.5){ ctx.strokeStyle=Number.isInteger(x)?COL.line:rgba(hexRgb(COL.line),0.5); ctx.beginPath(); ctx.moveTo(X(x),0); ctx.lineTo(X(x),v.oy); ctx.stroke(); }
+  for(let y=0.5;y<=y1;y+=0.5){ ctx.strokeStyle=Number.isInteger(y)?COL.line:rgba(hexRgb(COL.line),0.5); ctx.beginPath(); ctx.moveTo(0,Y(y)); ctx.lineTo(W,Y(y)); ctx.stroke(); }
+  ctx.fillStyle=COL.ground; ctx.fillRect(0,v.oy,W,H-v.oy);
+  ctx.strokeStyle=COL['ground-line']; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(0,v.oy); ctx.lineTo(W,v.oy); ctx.stroke();
+  // scale bar
+  ctx.fillStyle=COL.muted; ctx.font='11px '+MONO; ctx.textAlign='left';
+  const sbY=v.oy+Math.min(28,(H-v.oy)*0.6); ctx.fillRect(14,sbY,v.s,2); ctx.fillText('1 m',14+v.s+6,sbY+4);
+  const hv=ED.hover;
+  // muscles
+  d.muscles.forEach((m,i)=>{ const a=boneMid(m[0]), c=boneMid(m[1]);
+    ctx.strokeStyle=(hv&&hv.k==='m'&&hv.i===i)?COL.accent:rgba(COL.rgbC,0.75); ctx.lineWidth=7; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(X(a[0]),Y(a[1])); ctx.lineTo(X(c[0]),Y(c[1])); ctx.stroke();
+  });
+  // closed sections that will fill with slime
+  ctx.fillStyle=rgba(hexRgb(COL.slime),0.2);
+  for(const f of bodyFaces(d.joints,d.bones)){ ctx.beginPath(); f.forEach((j,i)=>{ const P=d.joints[j]; i?ctx.lineTo(X(P[0]),Y(P[1])):ctx.moveTo(X(P[0]),Y(P[1])); }); ctx.closePath(); ctx.fill(); }
+  // springs
+  d.springs.forEach((sp,i)=>{ const a=d.joints[sp[0]], c=d.joints[sp[1]]; if(!a||!c) return;
+    drawSpring(ctx,X(a[0]),Y(a[1]),X(c[0]),Y(c[1]),SPRING_W[sp[2]|0]+0.6,(hv&&hv.k==='s'&&hv.i===i)?COL.accent:COL.spring,6); });
+  // bones
+  d.bones.forEach((b,i)=>{ const a=d.joints[b[0]], c=d.joints[b[1]];
+    ctx.strokeStyle=(hv&&hv.k==='b'&&hv.i===i)?COL.accent:COL.bone; ctx.lineWidth=9; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(X(a[0]),Y(a[1])); ctx.lineTo(X(c[0]),Y(c[1])); ctx.stroke();
+  });
+  // hinge limits: the wedge is the range the second bone may swing through
+  d.hinges.forEach(h=>{ const g=hingeGeom(d.joints,d.bones,h); if(!g) return; const J=d.joints[g.j], cx=X(J[0]), cy=Y(J[1]), r=26;
+    ctx.fillStyle=rgba(COL.rgbA,0.16); ctx.strokeStyle=COL.accent; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(cx,cy); ctx.arc(cx,cy,r,-(g.aa+g.L),-(g.aa+g.U),true); ctx.closePath(); ctx.fill(); ctx.stroke(); });
+  // muscle attachment points
+  d.muscles.forEach(m=>{ [m[0],m[1]].forEach(b=>{ const p=boneMid(b); ctx.fillStyle=COL.contract; ctx.beginPath(); ctx.arc(X(p[0]),Y(p[1]),3.5,0,TAU); ctx.fill(); }); });
+  // joints
+  d.joints.forEach((j,i)=>{ ctx.fillStyle=COL.joint; ctx.strokeStyle=(hv&&hv.k==='j'&&hv.i===i)?COL.accent:COL.bone; ctx.lineWidth=(hv&&hv.k==='j'&&hv.i===i)?3:2;
+    ctx.beginPath(); ctx.arc(X(j[0]),Y(j[1]),9,0,TAU); ctx.fill(); ctx.stroke(); });
+  if(d.head>=0 && d.joints[d.head]){ const hj=d.joints[d.head]; drawHeadIcon(ctx,X(hj[0]),Y(hj[1]),15,hv&&hv.k==='j'&&hv.i===d.head); }
+  // drag preview
+  const D=ED.drag;
+  if(D && D.type!=='move' && D.p){
+    const onJoint=D.type==='bone'||D.type==='spring';
+    const a = onJoint ? d.joints[D.from] : boneMid(D.from); const p=D.type==='bone'?snapP(D.p):D.p;
+    ctx.setLineDash([6,5]); ctx.strokeStyle=COL.accent; ctx.lineWidth=2.5;
+    ctx.beginPath(); ctx.moveTo(X(a[0]),Y(a[1])); ctx.lineTo(X(p[0]),Y(p[1])); ctx.stroke(); ctx.setLineDash([]);
+  }
+  if(!d.joints.length){ ctx.fillStyle=COL.muted; ctx.font='14px '+getComputedStyle(document.body).fontFamily; ctx.textAlign='center'; ctx.fillText('Empty canvas. Pick a preset or start placing joints.',W/2,v.oy-v.s*2); }
+}
+function validateDesign(d){
+  if(!d || !Array.isArray(d.joints) || !Array.isArray(d.bones) || !Array.isArray(d.muscles)) return 'The design is missing joints, bones or muscles.';
+  if(d.joints.length<2) return 'Add at least two joints.';
+  if(d.bones.length<2) return 'Add at least two bones so a muscle has something to pull on.';
+  if(d.muscles.length<1) return 'Add at least one muscle between two bones.';
+  for(const b of d.bones) if(b[0]>=d.joints.length||b[1]>=d.joints.length) return 'A bone points at a missing joint.';
+  for(const m of d.muscles) if(m[0]>=d.bones.length||m[1]>=d.bones.length) return 'A muscle points at a missing bone.';
+  for(const sp of (d.springs||[])) if(sp[0]>=d.joints.length||sp[1]>=d.joints.length) return 'A spring points at a missing joint.';
+  for(const h of (d.hinges||[])) if(!hingeGeom(d.joints,d.bones,h)) return 'A hinge joins two bones that don\u2019t share a joint.';
+  if(Number.isInteger(d.head) && d.head>=d.joints.length) return 'The head points at a missing joint.';
+  return null;
+}
+function connectedWarning(d){
+  const J=d.joints.length; if(!J) return null; const par=[...Array(J).keys()]; const f=i=>par[i]===i?i:(par[i]=f(par[i]));
+  d.bones.forEach(b=>{ par[f(b[0])]=f(b[1]); }); const roots=new Set(d.joints.map((_,i)=>f(i)));
+  return roots.size>1 ? `The body is in ${roots.size} separate pieces. They will fall apart in the simulation.` : null;
+}
+function flashMsg(t){ const m=$('#ed-msg'); m.textContent=t; m.className='msg warn'; }
+function updateEdPanel(){
+  const d=ED.d; $('#c-j').textContent=d.joints.length; $('#c-b').textContent=d.bones.length; $('#c-m').textContent=d.muscles.length; $('#c-s').textContent=d.springs.length; $('#c-h').textContent=d.hinges.length;
+  if(document.activeElement!==$('#ed-name')) $('#ed-name').value=d.name||'';
+  const cerr=CH.active?chalErrors(d):[];
+  const err=validateDesign(d)||(cerr.length?'Over the challenge limits: '+cerr.join(', ')+'.':null), warn=connectedWarning(d), m=$('#ed-msg');
+  if(err){ m.textContent=err; m.className='msg warn'; }
+  else if(warn){ m.textContent=warn; m.className='msg warn'; }
+  else { m.textContent='Ready to evolve. The brain will get '+(6+d.joints.length+d.muscles.length+2+(d.head>=0?1:0))+' inputs and drive '+d.muscles.length+' muscle'+(d.muscles.length>1?'s':'')+'.'+(d.head>=0?'':' No head is marked, so it can\u2019t be knocked out.'); m.className='msg'; }
+  $('#b-evolve').disabled=!!err;
+  $('#b-evolve').textContent=CH.active?'Start challenge':'Start evolving';
+  $('#b-task').disabled=!!CH.active;
+}
+function loadDesign(d){ pushUndo(); ED.d=normDesign(clone(d)); delete ED.d.blurb; delete ED.d.tier; delete ED.d.task; delete ED.d.muscleModel; edChanged(); }
+function drawThumb(cv,d0){
+  if(!COL.bone) return;
+  const d=normDesign(clone(d0)), ctx=cv.getContext('2d'), W=cv.width, H=cv.height;
+  ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,W,H);
+  let x0=Infinity,x1=-Infinity,y1=0; for(const p of d.joints){ x0=Math.min(x0,p[0]); x1=Math.max(x1,p[0]); y1=Math.max(y1,p[1]); }
+  const pad=14, gy=H-16, s=Math.min((W-pad*2)/Math.max(0.5,x1-x0),(gy-pad)/Math.max(0.5,y1)), ox=W/2-(x0+x1)/2*s;
+  const X=x=>ox+x*s, Y=y=>gy-y*s;
+  ctx.strokeStyle=COL['ground-line']; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(0,gy); ctx.lineTo(W,gy); ctx.stroke();
+  ctx.fillStyle=rgba(hexRgb(COL.slime),0.3);
+  for(const f of bodyFaces(d.joints,d.bones)){ ctx.beginPath(); f.forEach((j,i)=>{ const P=d.joints[j]; i?ctx.lineTo(X(P[0]),Y(P[1])):ctx.moveTo(X(P[0]),Y(P[1])); }); ctx.closePath(); ctx.fill(); }
+  const mid=k=>{ const b=d.bones[k], A=d.joints[b[0]], C=d.joints[b[1]]; return [(A[0]+C[0])/2,(A[1]+C[1])/2]; };
+  ctx.lineCap='round'; ctx.strokeStyle=rgba(COL.rgbC,0.7); ctx.lineWidth=3;
+  for(const m of d.muscles){ const a=mid(m[0]), c=mid(m[1]); ctx.beginPath(); ctx.moveTo(X(a[0]),Y(a[1])); ctx.lineTo(X(c[0]),Y(c[1])); ctx.stroke(); }
+  for(const sp of d.springs){ const a=d.joints[sp[0]], c=d.joints[sp[1]]; drawSpring(ctx,X(a[0]),Y(a[1]),X(c[0]),Y(c[1]),1.4,COL.spring,3); }
+  ctx.strokeStyle=COL.bone; ctx.lineWidth=4; ctx.beginPath(); for(const b of d.bones){ const a=d.joints[b[0]], c=d.joints[b[1]]; ctx.moveTo(X(a[0]),Y(a[1])); ctx.lineTo(X(c[0]),Y(c[1])); } ctx.stroke();
+  ctx.fillStyle=COL.joint; for(const p of d.joints){ ctx.beginPath(); ctx.arc(X(p[0]),Y(p[1]),3.5,0,TAU); ctx.fill(); }
+  if(d.head>=0){ const h=d.joints[d.head]; drawHeadIcon(ctx,X(h[0]),Y(h[1]),9,false); }
+}
+function drawAllThumbs(){ $$('#preset-list canvas').forEach(cv=>drawThumb(cv,PRESETS[+cv.dataset.i])); }
+function pickPreset(p){
+  loadDesign(p);
+  if(p.task && TASKS[p.task]){ $('#b-task').value=p.task; $('#b-task-desc').textContent=TASKS[p.task].desc; }
+  $('#s-muscles').value=p.muscleModel||'smooth';
+}
+function renderPresets(){
+  const list=$('#preset-list'); list.innerHTML='';
+  [['basic','Basic'],['advanced','Advanced']].forEach(([tier,label])=>{
+    const g=document.createElement('div'); g.className='preset-group';
+    const h=document.createElement('span'); h.className='eyebrow'; h.textContent=label; g.appendChild(h);
+    if(tier==='advanced'){ const n=document.createElement('p'); n.className='note'; n.textContent='Each is built for a different way of moving. Picking one also picks its task.'; g.appendChild(n); }
+    const grid=document.createElement('div'); grid.className='presets';
+    PRESETS.forEach((p,i)=>{ if((p.tier||'basic')!==tier) return;
+      const b=document.createElement('button'); b.className='preset';
+      b.innerHTML=`<canvas width="300" height="120" data-i="${i}" aria-hidden="true"></canvas><b>${p.name}</b><span>${p.blurb}</span>`+(p.task&&tier==='advanced'?`<span class="chip">${TASKS[p.task].label}</span>`:'');
+      b.onclick=()=>pickPreset(p); grid.appendChild(b); });
+    g.appendChild(grid); list.appendChild(g);
+  });
+  drawAllThumbs();
+  const saved=store.get('cel.designs')||[]; const L=$('#saved-list'); L.innerHTML='';
+  if(saved.length){ const h=document.createElement('span'); h.className='eyebrow'; h.textContent='Your designs'; L.appendChild(h); }
+  saved.forEach((d,i)=>{
+    const it=document.createElement('div'); it.className='item';
+    it.innerHTML=`<span class="name"></span><span class="meta">${d.joints.length}j ${d.bones.length}b ${d.muscles.length}m${d.springs&&d.springs.length?' '+d.springs.length+'s':''}</span>`;
+    it.querySelector('.name').textContent=d.name||'Untitled';
+    const lb=document.createElement('button'); lb.className='btn small'; lb.textContent='Load'; lb.onclick=()=>loadDesign(d);
+    const db=document.createElement('button'); db.className='btn small'; db.textContent='Delete'; db.onclick=()=>{ const s=store.get('cel.designs')||[]; s.splice(i,1); store.set('cel.designs',s); renderPresets(); };
+    it.append(lb,db); L.appendChild(it);
+  });
+}
+$('#ed-save').addEventListener('click',()=>{
+  const d=clone(ED.d); d.name=(d.name||'').trim()||'Untitled';
+  const s=store.get('cel.designs')||[]; const i=s.findIndex(x=>x.name===d.name); if(i>=0) s[i]=d; else s.unshift(d);
+  if(store.set('cel.designs',s.slice(0,30))){ renderPresets(); const m=$('#ed-msg'); m.textContent=`Saved “${d.name}” in this browser.`; m.className='msg'; }
+  else flashMsg('This browser blocked saving. Use Share code to keep a copy.');
+});
+
+/* ===================== SIM VIEW ===================== */
+const simCv=$('#sim-canvas');
+const V={ island:-1, paused:false, speed:1, follow:-1, ghosts:true, slime:true, muscles:true, springs:true, camX:0, camY:0, replay:null, frame:0, zoom:1, dust:[], dustBody:null, prevC:null, prevY:null, lastR:performance.now() };
+const ZMIN=0.12, ZMAX=2.5;
+function simScale(H){ return clamp(H/6.2,38,120)*V.zoom; }
+function groundY(H){ return V.zoom<1?H*(0.7+0.12*(1-V.zoom)):H*0.7; }
+function setZoom(z){ V.zoom=clamp(z,ZMIN,ZMAX); $('#zoom-reset').textContent=Math.round(V.zoom*100)+'%'; store.set('cel.zoom',V.zoom); }
+function setEdZoom(z){ ED.zoom=clamp(z,0.35,2.5); ED.dirty=true; }
+function activeSim(){ return V.replay ? V.replay.sim : Evo.sim; }
+function followedIndex(){ const s=activeSim(); if(V.replay) return 0; if(V.follow>=0 && V.follow<s.bodies.length) return V.follow; return stickyLeader(s); }
+/* The camera sticks with one creature instead of hopping every frame while scores are nearly tied.
+   Each generation starts on index 0, which is last generation's champion (elites are copied first). */
+function stickyLeader(sim){
+  const B=(V.island>=0&&Evo.blocks&&Evo.blocks[V.island])||[0,sim.bodies.length];
+  if(V.leadSim!==sim||V.leadIsl!==V.island){ V.leadSim=sim; V.leadIsl=V.island; V.lead=B[0]; V.leadT=0; }
+  let L=B[0], bf=-Infinity; for(let i=B[0];i<B[1];i++){ const bd=sim.bodies[i]; if(!bd.dead&&bd.fit>bf){ bf=bd.fit; L=i; } }
+  const cur=sim.bodies[V.lead];
+  if(L!==V.lead){
+    const nb=sim.bodies[L], margin=Math.max(0.15, Math.abs(cur.fit)*0.06);
+    if(cur.dead || (sim.t>1.5 && sim.t-V.leadT>1.0 && nb.fit>cur.fit+margin)){ V.lead=L; V.leadT=sim.t; }
+  }
+  return V.lead;
+}
+function islandColor(k){ return COL['isl'+k]||COL.slime; }
+function fmtFit(v, unit){ if(v==null||!isFinite(v)) return '—'; unit=unit||Evo.cfg.task.unit; return v.toFixed(2)+' '+unit; }
+
+function renderSim(){
+  const sim=activeSim(); if(!sim) return;
+  const {ctx,W,H}=fitCanvas(simCv), cfg=sim.cfg, task=cfg.task, C=cfg.C;
+  const fi=followedIndex(), fb=sim.bodies[fi];
+  const s=simScale(H);
+  let tx=fb?fb.cx:0;
+  if(cfg.key==='throwing'&&fb) tx=clamp((fb.cx+Math.max(fb.tb.x,THROW.tx*0.6))/2, fb.cx-1, fb.cx+W/s/2-1.5);
+  let ty=0; if(fb){ if(cfg.key==='climbing') ty=fb.cy-1.2; else ty=Math.max(0,fb.cy-2.2); }
+  const ck=(V.speed==='max'||V.speed>=5)&&!V.replay?0.6:0.12; V.camX+=(tx-V.camX)*ck; V.camY+=(ty-V.camY)*ck;
+  const gy0=groundY(H);
+  const X=x=>W/2+(x-V.camX)*s, Y=y=>gy0-(y-V.camY)*s;
+  ctx.fillStyle=COL.stage; ctx.fillRect(0,0,W,H);
+  const wl=V.camX-W/2/s-1, wr=V.camX+W/2/s+1;
+  // height gridlines for vertical tasks
+  ctx.font='10.5px '+MONO; ctx.lineWidth=1;
+  if(cfg.key==='jumping'||cfg.key==='climbing'){
+    const ys=s>=20?1:5; for(let y=ys;y<200;y+=ys){ const sy=Y(y); if(sy<0) break; if(sy>H) continue; ctx.strokeStyle=rgba(hexRgb(COL.line),0.6); ctx.beginPath(); ctx.moveTo(0,sy); ctx.lineTo(W,sy); ctx.stroke(); ctx.fillStyle=COL.muted; ctx.textAlign='right'; ctx.fillText(y+' m',W-8,sy-3); }
+  }
+  // record marker
+  const RR=Evo.recordRaw;
+  if(!V.replay && RR!=null && isFinite(RR) && RR>0){
+    ctx.setLineDash([5,5]); ctx.strokeStyle=COL.accent; ctx.lineWidth=1.5; ctx.fillStyle=COL.accent; ctx.textAlign='left';
+    if(cfg.key==='running'||cfg.key==='rough'){ const rx=X(fb?fb.sx+RR:RR); ctx.beginPath(); ctx.moveTo(rx,0); ctx.lineTo(rx,H); ctx.stroke(); ctx.fillText('record '+RR.toFixed(2)+' m',rx+5,H*0.12+40); }
+    else if(cfg.key==='jumping'||cfg.key==='climbing'){ const ry=Y((cfg.key==='climbing'&&fb?fb.sy:0)+RR); ctx.beginPath(); ctx.moveTo(0,ry); ctx.lineTo(W,ry); ctx.stroke(); ctx.fillText('record '+RR.toFixed(2)+' m',10,ry-5); }
+    ctx.setLineDash([]);
+  }
+  // ground
+  ctx.fillStyle=COL.ground; ctx.beginPath(); ctx.moveTo(X(wl),H);
+  if(task.flat){ ctx.lineTo(X(wl),Y(0)); ctx.lineTo(X(wr),Y(0)); }
+  else for(let x=wl;x<=wr;x+=0.08) ctx.lineTo(X(x),Y(task.H(x)));
+  ctx.lineTo(X(wr),H); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle=COL['ground-line']; ctx.lineWidth=2; ctx.beginPath();
+  if(task.flat){ ctx.moveTo(0,Y(0)); ctx.lineTo(W,Y(0)); } else { for(let x=wl;x<=wr;x+=0.08){ const sx=X(x),sy=Y(task.H(x)); x===wl?ctx.moveTo(sx,sy):ctx.lineTo(sx,sy);} }
+  ctx.stroke();
+  // distance ticks
+  ctx.fillStyle=COL.muted; ctx.textAlign='center'; ctx.strokeStyle=COL['ground-line']; ctx.lineWidth=1;
+  const every=s>=28?5:s>=12?10:25, minor=s>=12?1:5;
+  for(let m=Math.ceil(wl/minor)*minor;m<=wr;m+=minor){ const gy=Y(task.H(m)); const big=m%every===0; ctx.beginPath(); ctx.moveTo(X(m),gy); ctx.lineTo(X(m),gy+(big?10:5)); ctx.stroke(); if(big) ctx.fillText(m===0?'start':m+' m',X(m),gy+23); }
+  // balls
+  for(const B of sim.balls){ if(!B.on) continue; ctx.fillStyle=rgba(hexRgb(COL.ball),0.85); ctx.beginPath(); ctx.arc(X(B.x),Y(B.y),B.r*s,0,TAU); ctx.fill(); }
+  if(cfg.key==='throwing'){
+    ctx.setLineDash([6,5]); ctx.strokeStyle=COL.contract; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(X(THROW.foul),Y(0)); ctx.lineTo(X(THROW.foul),Y(2.6)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=COL.contract; ctx.textAlign='center'; ctx.fillText('foul line',X(THROW.foul),Y(2.6)-6);
+    ctx.strokeStyle=COL.bone; ctx.lineWidth=Math.max(3,s*0.05); ctx.beginPath(); ctx.moveTo(X(THROW.tx),Y(0)); ctx.lineTo(X(THROW.tx),Y(THROW.ty)); ctx.stroke();
+    [[1,COL.panel],[0.72,COL.contract],[0.44,COL.panel],[0.18,COL.contract]].forEach(([f,c])=>{ ctx.fillStyle=c; ctx.beginPath(); ctx.arc(X(THROW.tx),Y(THROW.ty),THROW.tr*f*s,0,TAU); ctx.fill(); });
+    ctx.strokeStyle=COL.bone; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(X(THROW.tx),Y(THROW.ty),THROW.tr*s,0,TAU); ctx.stroke();
+    ctx.fillStyle=COL.muted; ctx.textAlign='center'; ctx.fillText('target · 15 m',X(THROW.tx),Y(0)+38);
+    if(fb&&!fb.dead){ const total=Math.ceil(cfg.time/THROW.every-1e-9); ctx.fillStyle=COL.ink; ctx.fillText('throw '+Math.min(total,fb.throwN+1)+' of '+total+' · hits '+(fb.hits+(fb.hit?1:0)),X(fb.dropX),Y(THROW.dropY+0.6)); }
+    if(V.ghosts){ ctx.fillStyle=rgba(hexRgb(COL.ball),0.16); ctx.beginPath(); sim.bodies.forEach((b,i)=>{ if(i===fi||b.dead) return; ctx.moveTo(X(b.tb.x)+THROW.br*s,Y(b.tb.y)); ctx.arc(X(b.tb.x),Y(b.tb.y),THROW.br*s,0,TAU); }); ctx.fill(); }
+    if(fb&&!fb.dead){ ctx.fillStyle=COL.ball; ctx.beginPath(); ctx.arc(X(fb.tb.x),Y(fb.tb.y),THROW.br*s,0,TAU); ctx.fill();
+      if(fb.hit||fb.foul){ ctx.font='600 12px '+MONO; ctx.fillStyle=fb.hit?COL.accent:COL.contract; ctx.textAlign='center'; ctx.fillText(fb.hit?'HIT':'FOUL',X(fb.hit?THROW.tx:fb.cx),Y(fb.hit?THROW.ty+THROW.tr:fb.cy+1.6)-10); ctx.font='10.5px '+MONO; } }
+  }
+  // ghosts, tinted by island
+  const KI=V.replay?1:(Evo.blocks?Evo.blocks.length:1);
+  if(V.ghosts && sim.bodies.length>1){
+    ctx.lineWidth=Math.max(1.5,s*0.05); ctx.lineCap='round';
+    const BL=KI>1?Evo.blocks:[[0,sim.bodies.length]];
+    BL.forEach(([a,bb],k)=>{ if(KI>1&&V.island>=0&&k!==V.island) return;
+      ctx.strokeStyle=KI>1?rgba(hexRgb(islandColor(k)),0.24):rgba(hexRgb(COL.ghost),0.17); ctx.beginPath();
+      for(let i=a;i<bb;i++){ const b=sim.bodies[i]; if(i===fi||b.dead) continue; for(let q=0;q<C.NB;q++){ const p1=C.bA[q],p2=C.bB[q]; ctx.moveTo(X(b.px[p1]),Y(b.py[p1])); ctx.lineTo(X(b.px[p2]),Y(b.py[p2])); } }
+      ctx.stroke(); });
+  }
+  // followed body, with its shadow and footfall dust
+  const nowR=performance.now(), dtR=Math.min(0.1,(nowR-V.lastR)/1000); V.lastR=nowR;
+  if(fb && !fb.dead){
+    if(V.slime){
+      let mn=Infinity,mx=-Infinity,minC=Infinity; for(let j=0;j<C.J;j++){ mn=Math.min(mn,fb.px[j]); mx=Math.max(mx,fb.px[j]); minC=Math.min(minC,fb.py[j]-task.H(fb.px[j])); }
+      const gy=task.H(fb.cx), a=0.2*clamp(1-minC/2.5,0.25,1);
+      ctx.fillStyle=rgba(hexRgb(COL.shadow),a); ctx.beginPath(); ctx.ellipse(X(fb.cx),Y(gy)+1,Math.max(8,(mx-mn)/2*s+s*0.15),Math.max(2.5,s*0.06),0,0,TAU); ctx.fill();
+      if(V.dustBody!==fb){ V.dustBody=fb; V.prevC=Uint8Array.from(fb.contact); V.prevY=Float64Array.from(fb.py); }
+      else {
+        for(let j=0;j<C.J;j++) if(fb.contact[j] && !V.prevC[j] && V.prevY[j]-fb.py[j]>0.004 && V.dust.length<80)
+          for(let n=0;n<4;n++) V.dust.push({x:fb.px[j],y:fb.py[j],vx:(Math.random()-0.5)*1.6,vy:0.4+Math.random()*0.6,age:0,life:0.45+Math.random()*0.25});
+        V.prevC.set(fb.contact); V.prevY.set(fb.py);
+      }
+    }
+    drawCreature(ctx,fb,X,Y,s,{slime:V.slime,muscles:V.muscles,springs:V.springs,dt:V.paused?0:dtR,task,W,wl,wr,color:KI>1?islandColor(islandOf(fi)):null});
+  }
+  if(V.dust.length){
+    const pace=V.paused?0:dtR;
+    V.dust=V.dust.filter(p=>(p.age+=pace)<p.life);
+    for(const p of V.dust){ const k=p.age/p.life; p.x+=p.vx*pace; p.y+=p.vy*pace; p.vy-=1.5*pace;
+      ctx.fillStyle=rgba(hexRgb(COL['ground-line']),0.45*(1-k)); ctx.beginPath(); ctx.arc(X(p.x),Y(p.y),(0.03+0.08*k)*s,0,TAU); ctx.fill(); }
+  }
+  // dead count
+  const dead=sim.bodies.filter(b=>b.dead).length;
+  if(dead){ ctx.fillStyle=COL.muted; ctx.textAlign='right'; ctx.font='11px '+MONO; ctx.fillText(dead+' creature'+(dead>1?'s':'')+' broke the physics and scored nothing',W-10,H-10); }
+}
+
+/* Island race: each island's champion in its own lane, sharing one camera so they can be compared directly. */
+function renderRace(){
+  const R=V.replay, sim=R.sim, {ctx,W,H}=fitCanvas(simCv), cfg=sim.cfg, task=cfg.task, K=sim.bodies.length;
+  ctx.fillStyle=COL.stage; ctx.fillRect(0,0,W,H);
+  const top=Math.min(116,H*0.24), laneH=(H-top)/K, s=clamp(laneH/3.2,12,110)*V.zoom;
+  let hi=-Infinity, lo=Infinity; for(const b of sim.bodies){ if(b.dead) continue; hi=Math.max(hi,b.cx); lo=Math.min(lo,b.cx); }
+  if(!isFinite(hi)) hi=lo=0;
+  V.camX+=(((hi+lo)/2)-V.camX)*0.12;
+  if(!R.camY) R.camY=new Float64Array(K);
+  const nowR=performance.now(), dtR=Math.min(0.1,(nowR-V.lastR)/1000); V.lastR=nowR;
+  const wl=V.camX-W/2/s-1, wr=V.camX+W/2/s+1;
+  sim.bodies.forEach((b,k)=>{
+    const ly=top+laneH*k, y0=ly+laneH-14, col=islandColor(k);
+    R.camY[k]+=((cfg.key==='climbing'?Math.max(0,b.cy-1):0)-R.camY[k])*0.12;
+    const cy=R.camY[k], X=x=>W/2+(x-V.camX)*s, Y=y=>y0-(y-cy)*s;
+    ctx.save(); ctx.beginPath(); ctx.rect(0,ly,W,laneH); ctx.clip();
+    ctx.fillStyle=rgba(hexRgb(col),0.06); ctx.fillRect(0,ly,W,laneH);
+    const gp=new Path2D(); gp.moveTo(X(wl),H+50);
+    if(task.flat){ gp.lineTo(X(wl),Y(0)); gp.lineTo(X(wr),Y(0)); } else for(let x=wl;x<=wr;x+=0.1) gp.lineTo(X(x),Y(task.H(x)));
+    gp.lineTo(X(wr),H+50); gp.closePath(); ctx.fillStyle=COL.ground; ctx.fill(gp);
+    ctx.strokeStyle=COL['ground-line']; ctx.lineWidth=1.5; ctx.beginPath();
+    if(task.flat){ ctx.moveTo(0,Y(0)); ctx.lineTo(W,Y(0)); } else for(let x=wl;x<=wr;x+=0.1){ const sx=X(x),sy=Y(task.H(x)); x===wl?ctx.moveTo(sx,sy):ctx.lineTo(sx,sy); }
+    ctx.stroke();
+    ctx.fillStyle=COL.muted; ctx.font='10.5px '+MONO; ctx.textAlign='center';
+    const ev=s>=20?5:10; for(let m=Math.ceil(wl/ev)*ev;m<=wr;m+=ev){ const gy=Y(task.H(m)); ctx.fillRect(X(m)-0.5,gy,1,6); if(gy+16<ly+laneH) ctx.fillText(m===0?'start':m+' m',X(m),gy+16); }
+    if(cfg.key==='throwing'){
+      ctx.setLineDash([5,4]); ctx.strokeStyle=COL.contract; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(X(THROW.foul),Y(0)); ctx.lineTo(X(THROW.foul),Y(2.4)); ctx.stroke(); ctx.setLineDash([]);
+      ctx.strokeStyle=COL.bone; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(X(THROW.tx),Y(0)); ctx.lineTo(X(THROW.tx),Y(THROW.ty)); ctx.stroke();
+      [[1,COL.panel],[0.66,COL.contract],[0.33,COL.panel]].forEach(([f,c])=>{ ctx.fillStyle=c; ctx.beginPath(); ctx.arc(X(THROW.tx),Y(THROW.ty),THROW.tr*f*s,0,TAU); ctx.fill(); });
+      if(b.tb){ ctx.fillStyle=COL.ball; ctx.beginPath(); ctx.arc(X(b.tb.x),Y(b.tb.y),THROW.br*s,0,TAU); ctx.fill(); }
+    }
+    for(const B of sim.balls){ if(!B.on) continue; ctx.fillStyle=rgba(hexRgb(COL.ball),0.85); ctx.beginPath(); ctx.arc(X(B.x),Y(B.y),B.r*s,0,TAU); ctx.fill(); }
+    if(!b.dead) drawCreature(ctx,b,X,Y,s,{slime:V.slime,muscles:V.muscles,springs:V.springs,dt:V.paused?0:dtR,task,W,wl,wr,color:col});
+    ctx.restore();
+    ctx.fillStyle=col; ctx.font='600 12px '+MONO; ctx.textAlign='left';
+    ctx.fillText('Island '+ISL[k]+'  '+fmtFit(b.raw)+(b.ko?'  knocked out':''),12,ly+18);
+    if(k>0){ ctx.fillStyle=COL.line; ctx.fillRect(0,ly,W,1); }
+  });
+}
+function updateHud(){
+  const sim=activeSim(); if(!sim) return; const fi=followedIndex(), fb=sim.bodies[fi], cfg=sim.cfg;
+  $('#h-gen').textContent = V.replay ? V.replay.gen : Evo.gen;
+  const KI=Evo.blocks?Evo.blocks.length:1, sub=$('#h-sub');
+  if(V.replay&&V.replay.race){
+    let lk=0; sim.bodies.forEach((b,k)=>{ if(b.raw>sim.bodies[lk].raw) lk=k; });
+    $('#h-lead-label').textContent='Race leader · island '+ISL[lk]; $('#h-lead').textContent=fmtFit(sim.bodies[lk].raw);
+    sub.textContent=sim.bodies.map((b,k)=>ISL[k]+' '+(b.raw).toFixed(1)).join(' · '); sub.classList.remove('ko');
+    $('#h-bar').style.width=(sim.t/cfg.time*100).toFixed(1)+'%'; $('#h-time').textContent=sim.t.toFixed(1)+' / '+cfg.time+' s'; $('#h-follow').textContent='island race'; return;
+  }
+  $('#h-lead-label').textContent = V.replay ? 'Champion' : (V.follow>=0?'Creature #'+(fi+1):'Leader')+(KI>1&&!V.replay?' · island '+ISL[islandOf(fi)]:'');
+  $('#h-lead').textContent = fb ? fmtFit(fb.raw) : '—';
+  if(fb && !fb.dead){ sub.textContent='score '+fb.fit.toFixed(2)+' · effort '+Math.round(fb.effortAvg(Math.max(sim.t,DT))*100)+'%'+(fb.ko?' · knocked out':''); sub.classList.toggle('ko',fb.ko); } else sub.textContent='';
+  $('#h-bar').style.width = (sim.t/cfg.time*100).toFixed(1)+'%';
+  $('#h-time').textContent = sim.t.toFixed(1)+' / '+cfg.time+' s';
+  $('#h-follow').textContent = V.replay ? 'replay' : (V.follow>=0 ? 'following #'+(fi+1)+' · click to pick another' : 'following the leader · click any creature');
+  $('#status').textContent = 'Gen '+Evo.gen+' · '+Evo.cfg.task.label+' · '+(Evo.cfg.design.name||'Untitled');
+}
+
+simCv.addEventListener('click',e=>{
+  if(V.replay) return; const sim=Evo.sim, r=simCv.getBoundingClientRect(), H=r.height, W=r.width, s=simScale(H);
+  const wx=V.camX+(e.clientX-r.left-W/2)/s, wy=V.camY+(groundY(H)-(e.clientY-r.top))/s;
+  let bi=-1,bd=1.5; sim.bodies.forEach((b,i)=>{ if(b.dead) return; const d=Math.hypot(b.cx-wx,b.cy-wy); if(d<bd){bd=d;bi=i;} });
+  if(bi>=0){ V.follow=bi; updateHud(); }
+});
+$('#zoom-in').addEventListener('click',()=>setZoom(V.zoom*1.25));
+$('#zoom-out').addEventListener('click',()=>setZoom(V.zoom/1.25));
+$('#zoom-reset').addEventListener('click',()=>setZoom(1));
+simCv.addEventListener('wheel',e=>{ e.preventDefault(); setZoom(V.zoom*Math.exp(-e.deltaY*0.0015)); },{passive:false});
+edCv.addEventListener('wheel',e=>{ e.preventDefault(); setEdZoom(ED.zoom*Math.exp(-e.deltaY*0.0015)); },{passive:false});
+$('#ed-zoom-in').addEventListener('click',()=>setEdZoom(ED.zoom*1.25));
+$('#ed-zoom-out').addEventListener('click',()=>setEdZoom(ED.zoom/1.25));
+function pinch(cv, get, set){
+  const pts=new Map(); let d0=0, z0=1;
+  cv.addEventListener('pointerdown',e=>{ if(e.pointerType!=='touch') return; pts.set(e.pointerId,[e.clientX,e.clientY]); if(pts.size===2){ const [a,b]=[...pts.values()]; d0=Math.hypot(a[0]-b[0],a[1]-b[1]); z0=get(); } });
+  cv.addEventListener('pointermove',e=>{ if(!pts.has(e.pointerId)) return; pts.set(e.pointerId,[e.clientX,e.clientY]); if(pts.size===2&&d0){ const [a,b]=[...pts.values()]; set(z0*Math.hypot(a[0]-b[0],a[1]-b[1])/d0); } });
+  const up=e=>{ pts.delete(e.pointerId); if(pts.size<2) d0=0; };
+  cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
+}
+pinch(simCv,()=>V.zoom,setZoom);
+$('#follow-leader').addEventListener('click',()=>{ V.follow=-1; updateHud(); });
+$('#ghosts').addEventListener('change',e=>V.ghosts=e.target.checked);
+function saveView(){ store.set('cel.view',{slime:V.slime,muscles:V.muscles,springs:V.springs}); }
+['slime','muscles','springs'].forEach(k=>$('#v-'+k).addEventListener('change',e=>{ V[k]=e.target.checked; saveView(); }));
+const PLAY='<svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 1.5v11l9-5.5z" fill="currentColor"/></svg>';
+const PAUSE='<svg width="14" height="14" viewBox="0 0 14 14"><rect x="2.5" y="1.5" width="3.2" height="11" fill="currentColor"/><rect x="8.3" y="1.5" width="3.2" height="11" fill="currentColor"/></svg>';
+function setPaused(p){ V.paused=p; const b=$('#play'); b.innerHTML=p?PLAY:PAUSE; b.setAttribute('aria-label',p?'Play':'Pause'); }
+$('#play').addEventListener('click',()=>setPaused(!V.paused));
+function setSpeed(sp){ V.speed=sp; $$('#speed button').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.speed)===String(sp))); store.set('cel.speed',sp); }
+$$('#speed button').forEach(b=>b.addEventListener('click',()=>setSpeed(b.dataset.speed==='max'?'max':+b.dataset.speed)));
+
+/* replay */
+function startReplay(gen){
+  const g=Evo.champs[gen-1]; if(!g){ $('#chart-read').textContent='Generation '+gen+'’s champion was not kept in this browser save. Champions are kept for every 10th generation and the record.'; return; }
+  const jt=Evo.champJit[gen-1]||null; V.replay={gen, genome:g, jit:jt, sim:new Sim(Evo.cfg,[g],jt), wait:0};
+  $('#replay-banner').hidden=false;
+  const hh=Evo.history[gen-1]; $('#replay-text').textContent='Replaying champion of generation '+gen+' · '+fmtFit(hh.raw??hh.best)+' · score '+hh.best.toFixed(2);
+  V.camX=0; V.camY=0; updateHud();
+}
+function stopReplay(){ V.replay=null; $('#replay-banner').hidden=true; updateHud(); }
+$('#replay-exit').addEventListener('click',stopReplay);
+$('#replay-best').addEventListener('click',()=>{ if(Evo.recordGen) startReplay(Evo.recordGen); });
+$('#replay-last').addEventListener('click',()=>{ if(Evo.history.length) startReplay(Evo.history.length); });
+
+function islandUI(){
+  const K=Evo.blocks?Evo.blocks.length:1, pk=$('#isl-pick');
+  if(V.island>=K) V.island=-1;
+  pk.hidden=K<2; pk.innerHTML='';
+  if(K>1){ [-1,...Array.from({length:K},(_,k)=>k)].forEach(k=>{ const b=document.createElement('button'); b.setAttribute('aria-pressed',String(V.island===k));
+      b.innerHTML=k<0?'All':`<span class="isl-dot" style="background:${islandColor(k)}"></span>${ISL[k]}`; b.title=k<0?'Follow the overall leader':'Follow island '+ISL[k];
+      b.onclick=()=>{ V.island=k; V.follow=-1; islandUI(); updateHud(); }; pk.appendChild(b); }); }
+  const lg=$('#legend');
+  lg.innerHTML = K>1 ? Array.from({length:K},(_,k)=>`<span><i style="background:${islandColor(k)}"></i>Island ${ISL[k]}</span>`).join('')+'<span><i style="background:var(--muted)"></i>Average</span>'
+                     : '<span><i style="background:var(--accent)"></i>Best</span><span><i style="background:var(--muted)"></i>Average</span>';
+  $('#race').hidden=K<2; $('#race').disabled=!(Evo.islChamp&&Evo.islChamp.length===K);
+}
+function startRace(){
+  const K=Evo.blocks.length; if(!Evo.islChamp||Evo.islChamp.length!==K) return;
+  const gs=Evo.islChamp.map(g=>Float32Array.from(g)), jt=Evo.champJit[Evo.champJit.length-1]||null;
+  V.replay={race:true, gen:Evo.gen-1, genomes:gs, jit:jt, sim:new Sim(Evo.cfg,gs,jt), wait:0};
+  $('#replay-banner').hidden=false; $('#replay-text').textContent='Island race · each island\u2019s best from generation '+(Evo.gen-1);
+  V.camX=0; updateHud();
+}
+$('#race').addEventListener('click',startRace);
+function onNewGeneration(fresh){
+  V.follow=-1; V.camX=0; V.camY=0;
+  if(fresh){ stopReplay(); }
+  chalOnGeneration(fresh);
+  islandUI();
+  drawChart(); updateHud();
+  $('#fit-unit').textContent = 'per generation';
+  $('#replay-best').disabled=!Evo.recordGen; $('#replay-last').disabled=!Evo.history.length;
+  const L=Evo.cfg.layout; $('#run-note').textContent=`${Evo.cfg.design.name||'Untitled'} on ${Evo.cfg.task.label.toLowerCase()}. ${Evo.settings.pop} creatures, brain ${L.sizes.join(' → ')} (${L.nGenes} genes). Saved in this browser after every generation.`;
+  if(!fresh) autosave();
+  brainSized=false;
+}
+
+/* ===================== CHART ===================== */
+const chartCv=$('#chart'); let chartHover=-1;
+function niceStep(r){ const p=Math.pow(10,Math.floor(Math.log10(r||1))), n=r/p; return (n<1.5?1:n<3?2:n<7?5:10)*p; }
+function chartGeom(){
+  const r=chartCv.getBoundingClientRect(), hist=Evo.history||[];
+  const pad={l:44,r:12,t:10,b:22};
+  let lo=0, hi=0; hist.forEach(h=>{ lo=Math.min(lo,h.avg,h.best); hi=Math.max(hi,h.best); }); if(hi-lo<0.5) hi=lo+0.5;
+  const step=niceStep((hi-lo)/4); lo=Math.floor(lo/step)*step; hi=Math.ceil(hi/step)*step;
+  const n=Math.max(2,hist.length);
+  return {W:r.width,H:r.height,pad,lo,hi,step,n,
+    x:i=>pad.l+(i/(n-1))*(r.width-pad.l-pad.r), y:v=>pad.t+(1-(v-lo)/(hi-lo))*(r.height-pad.t-pad.b)};
+}
+function drawChart(){
+  if(!Evo.cfg || !COL.ink) return;
+  const {ctx,W,H}=fitCanvas(chartCv), G=chartGeom(), hist=Evo.history;
+  ctx.clearRect(0,0,W,H); ctx.font='10.5px '+MONO; ctx.lineWidth=1;
+  for(let v=G.lo; v<=G.hi+1e-9; v+=G.step){ const y=G.y(v); ctx.strokeStyle=rgba(hexRgb(COL.line),v===0?1:0.6); ctx.beginPath(); ctx.moveTo(G.pad.l,y); ctx.lineTo(W-G.pad.r,y); ctx.stroke(); ctx.fillStyle=COL.muted; ctx.textAlign='right'; ctx.fillText(+v.toFixed(2),G.pad.l-6,y+3.5); }
+  ctx.textAlign='center'; ctx.fillStyle=COL.muted;
+  const gs=niceStep(Math.max(1,(G.n-1)/5)); for(let i=0;i<G.n;i+=Math.max(1,Math.round(gs))){ ctx.fillText('g'+(i+1),G.x(i),H-6); }
+  if(!hist.length){ ctx.fillStyle=COL.muted; ctx.textAlign='center'; ctx.font='12px '+getComputedStyle(document.body).fontFamily; ctx.fillText('The first point appears when generation 1 ends.',(G.pad.l+W)/2,H/2); return; }
+  const line=(key,color,w)=>{ ctx.strokeStyle=color; ctx.lineWidth=w; ctx.beginPath(); hist.forEach((h,i)=>{ const x=G.x(i),y=G.y(h[key]); i?ctx.lineTo(x,y):ctx.moveTo(x,y); }); if(hist.length===1){ ctx.lineTo(G.x(1),G.y(hist[0][key])); } ctx.stroke(); };
+  // area under best
+  ctx.fillStyle=rgba(COL.rgbA,0.12); ctx.beginPath(); ctx.moveTo(G.x(0),G.y(Math.max(G.lo,0)));
+  hist.forEach((h,i)=>ctx.lineTo(G.x(i),G.y(h.best))); ctx.lineTo(G.x(hist.length-1),G.y(Math.max(G.lo,0))); ctx.closePath(); ctx.fill();
+  line('avg',COL.muted,1.5);
+  const KI=Evo.blocks?Evo.blocks.length:1, li=hist.length-1;
+  if(KI>1){
+    for(let k=0;k<KI;k++){ ctx.strokeStyle=islandColor(k); ctx.lineWidth=2; ctx.beginPath(); let st=false;
+      hist.forEach((h,i)=>{ if(!h.isl||h.isl[k]==null){ st=false; return; } const x=G.x(i), y=G.y(h.isl[k]); st?ctx.lineTo(x,y):ctx.moveTo(x,y); st=true; }); ctx.stroke();
+      const v=hist[li].isl&&hist[li].isl[k]; if(v!=null){ ctx.fillStyle=islandColor(k); ctx.beginPath(); ctx.arc(G.x(li),G.y(v),3.5,0,TAU); ctx.fill(); } }
+  } else { line('best',COL.accent,2.2); ctx.fillStyle=COL.accent; ctx.beginPath(); ctx.arc(G.x(li),G.y(hist[li].best),3.5,0,TAU); ctx.fill(); }
+  if(Evo.recordGen){ const ri=Evo.recordGen-1; ctx.strokeStyle=COL.accent; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(G.x(ri),G.y(hist[ri].best),6,0,TAU); ctx.stroke(); }
+  if(chartHover>=0 && chartHover<hist.length){ const x=G.x(chartHover); ctx.strokeStyle=COL.ink; ctx.lineWidth=1; ctx.setLineDash([3,3]); ctx.beginPath(); ctx.moveTo(x,G.pad.t); ctx.lineTo(x,H-G.pad.b); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=COL.accent; ctx.beginPath(); ctx.arc(x,G.y(hist[chartHover].best),4,0,TAU); ctx.fill(); }
+}
+function chartIndex(e){ const G=chartGeom(), r=chartCv.getBoundingClientRect(); const i=Math.round((e.clientX-r.left-G.pad.l)/(G.W-G.pad.l-G.pad.r)*(G.n-1)); return clamp(i,0,Evo.history.length-1); }
+chartCv.addEventListener('pointermove',e=>{ if(!Evo.history.length) return; chartHover=chartIndex(e); const h=Evo.history[chartHover];
+  $('#chart-read').textContent=`Gen ${chartHover+1} · best ${h.best.toFixed(2)} (${fmtFit(h.raw??h.best)}) · avg ${h.avg.toFixed(2)}`+(h.step&&Evo.settings.mut!=='classic'?` · step ${h.step.toFixed(3)}`:'')+(h.isl&&h.isl.length>1?' · '+h.isl.map((v,k)=>ISL[k]+' '+v.toFixed(1)).join(' '):''); drawChart(); });
+chartCv.addEventListener('pointerleave',()=>{ chartHover=-1; $('#chart-read').textContent='Click a generation to replay its champion.'; drawChart(); });
+chartCv.addEventListener('click',e=>{ if(!Evo.history.length) return; startReplay(chartIndex(e)+1); });
+
+/* ===================== BRAIN VIEW ===================== */
+const brainCv=$('#brain'); let brainSized=false;
+function drawBrain(){
+  const sim=activeSim(); if(!sim) return; const b=sim.bodies[followedIndex()]; if(!b) return;
+  const lay=sim.cfg.layout, sizes=lay.sizes, labels=sim.cfg.labels;
+  if(!brainSized){ brainCv.style.height=clamp(sizes[0]*13+24,170,380)+'px'; brainSized=true; }
+  const {ctx,W,H}=fitCanvas(brainCv); ctx.clearRect(0,0,W,H);
+  const padL=78, padR=34, padT=12, padB=12, Lc=sizes.length;
+  const pos=sizes.map((n,l)=>{ const x=padL+(l/(Lc-1))*(W-padL-padR); const sp=Math.min(16,(H-padT-padB)/Math.max(1,n-1)); const y0=H/2-sp*(n-1)/2; return Array.from({length:n},(_,i)=>[x,y0+i*sp]); });
+  const g=b.g; const pos3=COL.rgbE, neg=COL.rgbC;
+  ctx.lineWidth=1;
+  lay.layers.forEach((L,l)=>{ for(let j=0;j<L.nOut;j++){ for(let i=0;i<L.nIn;i++){ const w=g[L.off+j*(L.nIn+1)+i]; const a=Math.min(1,Math.abs(w)/2.5)*0.55; if(a<0.04) continue;
+    ctx.strokeStyle=rgba(w>0?pos3:neg,a); ctx.beginPath(); ctx.moveTo(pos[l][i][0],pos[l][i][1]); ctx.lineTo(pos[l+1][j][0],pos[l+1][j][1]); ctx.stroke(); } } });
+  const r=Math.min(5,Math.max(2.5,(H-padT-padB)/Math.max(...sizes)/2.6));
+  pos.forEach((col,l)=>col.forEach((p,i)=>{ const v=b.acts[l][i]; ctx.fillStyle=COL.panel; ctx.beginPath(); ctx.arc(p[0],p[1],r,0,TAU); ctx.fill();
+    ctx.fillStyle=rgba(v>=0?pos3:neg,Math.min(1,Math.abs(v))); ctx.fill(); ctx.strokeStyle=COL.muted; ctx.lineWidth=1; ctx.stroke(); }));
+  ctx.font='9.5px '+MONO; ctx.fillStyle=COL.muted;
+  const sp0=pos[0].length>1?pos[0][1][1]-pos[0][0][1]:99;
+  if(sp0>=9){ ctx.textAlign='right'; pos[0].forEach((p,i)=>ctx.fillText(labels[i],p[0]-r-4,p[1]+3)); }
+  ctx.textAlign='left'; const last=pos[pos.length-1]; last.forEach((p,i)=>ctx.fillText('M'+(i+1),p[0]+r+4,p[1]+3));
+  $('#brain-who').textContent = V.replay ? 'champion, gen '+V.replay.gen : (V.follow>=0?'creature #'+(followedIndex()+1):'current leader');
+  $('#brain-freq').textContent = b.freq.toFixed(2)+' Hz';
+}
+
+/* ===================== SETTINGS ===================== */
+function fillTaskSelects(){ ['#s-task','#b-task'].forEach(sel=>{ $(sel).innerHTML=Object.entries(TASKS).map(([k,t])=>`<option value="${k}">${t.label}</option>`).join(''); }); }
+function writeForm(S){
+  $('#s-task').value=S.task; $('#b-task').value=S.task; $('#s-pop').value=S.pop; $('#s-islands').value=String(S.islands||1); $('#s-time').value=S.time; $('#s-layers').value=S.layers; $('#s-neurons').value=S.neurons;
+  $('#s-strength').value=S.strength; $('#s-muscles').value=S.muscles||'smooth'; $('#s-mut').value=S.mut||'adaptive'; $('#s-vary').checked=S.vary!==false; $('#s-rate').value=S.rate; $('#s-size').value=S.size; $('#s-sel').value=S.sel; $('#s-elite').value=S.elite; $('#s-cross').checked=!!S.cross; $('#s-energy').value=S.energy??0.5; $('#s-ko').checked=S.ko!==false;
+  outputs(); $('#b-task-desc').textContent=TASKS[S.task].desc; $('#s-apply').disabled=true;
+}
+function readForm(){
+  return { task:$('#s-task').value, pop:clamp(Math.round(+$('#s-pop').value||60),10,300), islands:+$('#s-islands').value, time:clamp(+$('#s-time').value||12,4,40),
+    layers:+$('#s-layers').value, neurons:clamp(Math.round(+$('#s-neurons').value||12),2,32), strength:+$('#s-strength').value,
+    muscles:$('#s-muscles').value, mut:$('#s-mut').value, vary:$('#s-vary').checked, rate:+$('#s-rate').value, size:+$('#s-size').value, sel:$('#s-sel').value, elite:clamp(Math.round(+$('#s-elite').value||0),0,20), cross:$('#s-cross').checked, energy:+$('#s-energy').value, ko:$('#s-ko').checked };
+}
+function outputs(){ const cl=$('#s-mut').value==='classic'; $('#f-rate').hidden=!cl; $('#f-size').hidden=!cl; $('#o-strength').textContent=(+$('#s-strength').value).toFixed(1)+'×'; $('#o-rate').textContent=(+$('#s-rate').value*100).toFixed(1)+'% of genes'; $('#o-size').textContent='σ '+(+$('#s-size').value).toFixed(2);
+  const ev=+$('#s-energy').value; $('#o-energy').textContent= ev===0 ? 'off' : (ev<0.35?'low':ev<0.7?'medium':'high')+' · flat-out costs '+Math.min(95,Math.round(ev*200))+'%'; }
+$$('.form input, .form select').forEach(el=>el.addEventListener('input',()=>{
+  outputs();
+  const S=readForm();
+  if(el.hasAttribute('data-restart')){
+    const changed=['task','pop','time','islands','layers','neurons','strength'].some(k=>String(S[k])!==String(Evo.settings[k]));
+    $('#s-apply').disabled=!changed; if(el.id==='s-task'){ $('#b-task').value=S.task; $('#b-task-desc').textContent=TASKS[S.task].desc; }
+  } else { Object.assign(Evo.settings,{muscles:S.muscles,mut:S.mut,vary:S.vary,rate:S.rate,size:S.size,sel:S.sel,elite:S.elite,cross:S.cross,energy:S.energy,ko:S.ko}); autosave(); }
+}));
+$('#s-apply').addEventListener('click',()=>{ Evo.start(Evo.cfg.design, readForm()); writeForm(Evo.settings); });
+$('#run-restart').addEventListener('click',()=>{ Evo.start(Evo.cfg.design, readForm()); writeForm(Evo.settings); });
+$('#b-task').addEventListener('change',e=>{ $('#s-task').value=e.target.value; $('#b-task-desc').textContent=TASKS[e.target.value].desc; });
+
+/* ===================== MODES ===================== */
+let mode='evolve';
+function setMode(m){
+  mode=m; $('#mode-build').hidden=m!=='build'; $('#mode-evolve').hidden=m!=='evolve'; $('#mode-play').hidden=m!=='play';
+  ['build','evolve','play'].forEach(k=>$('#tab-'+k).setAttribute('aria-selected',m===k));
+  if(m==='build'){ ED.dirty=true; updateEdPanel(); renderResume(); $('#b-confirm').hidden=true; renderChalBanner(); }
+  else if(m==='evolve'){ drawChart(); brainSized=false; renderChalHud(); }
+  else if(m==='play'){ setPlayView(PV); }
+}
+$('#tab-play').addEventListener('click',()=>setMode('play'));
+$('#tab-build').addEventListener('click',()=>setMode('build'));
+$('#tab-evolve').addEventListener('click',()=>setMode('evolve'));
+function beginEvolve(){ const S={...readForm(), task:$('#b-task').value}; if(CH.active){ S.task=CH.active.task; S.time=12; if(CH.active.limits.head) S.ko=true; } Evo.start(clone(ED.d), S); writeForm(Evo.settings); setMode('evolve'); setPaused(false); }
+$('#b-evolve').addEventListener('click',()=>{
+  if(Evo.gen>3){ $('#b-confirm-text').innerHTML=`This replaces the current run: <b>${Evo.cfg.design.name||'Untitled'}</b>, generation ${Evo.gen}. Export it first if you want to keep it.`; $('#b-confirm').hidden=false; return; }
+  beginEvolve();
+});
+$('#b-confirm-yes').addEventListener('click',()=>{ $('#b-confirm').hidden=true; beginEvolve(); });
+$('#b-confirm-no').addEventListener('click',()=>{ $('#b-confirm').hidden=true; });
+function renderResume(){
+  const c=$('#resume-card'); if(!Evo.cfg){ c.hidden=true; return; }
+  c.hidden=false; c.className='item'; c.innerHTML='';
+  const n=document.createElement('span'); n.className='name'; n.textContent=`Current run: ${Evo.cfg.design.name||'Untitled'} · gen ${Evo.gen}`;
+  const b=document.createElement('button'); b.className='btn small'; b.textContent='Back to it'; b.onclick=()=>setMode('evolve');
+  c.append(n,b);
+}
+
+/* ===================== DIALOG ===================== */
+let dlgMode=null;
+function openDlg(kind){
+  dlgMode=kind; $('#dlg').hidden=false; $('#dlg-err').hidden=true; const a=$('#dlg-area');
+  if(kind==='design'){ $('#dlg-title').textContent='Share this creature'; $('#dlg-text').textContent='Copy the code to keep or send this body plan. Paste a code here and press Load to open someone else’s.'; a.value=JSON.stringify({v:1,design:ED.d}); }
+  if(kind==='export'){ $('#dlg-title').textContent='Export run'; $('#dlg-text').textContent='The full run: body plan, settings, every brain in the population and every champion. Paste it back with Import run.'; a.value=JSON.stringify(serializeRun(true)); }
+  if(kind==='import'){ $('#dlg-title').textContent='Import run'; $('#dlg-text').textContent='Paste an exported run, then press Load. It replaces the current run.'; a.value=''; }
+  $('#dlg-copy').hidden=kind==='import'; $('#dlg-load').hidden=kind==='export';
+  setTimeout(()=>a.focus(),0);
+}
+$('#dlg-close').addEventListener('click',()=>{ $('#dlg').hidden=true; });
+$('#dlg').addEventListener('click',e=>{ if(e.target.id==='dlg') $('#dlg').hidden=true; });
+$('#dlg-copy').addEventListener('click',()=>{ const a=$('#dlg-area'), b=$('#dlg-copy');
+  const done=()=>{ b.textContent='Copied'; setTimeout(()=>b.textContent='Copy',1400); };
+  try{ navigator.clipboard.writeText(a.value).then(done,()=>{ a.select(); b.textContent='Selected, press Ctrl+C'; }); }catch(e){ a.select(); } });
+$('#dlg-load').addEventListener('click',()=>{
+  const err=$('#dlg-err');
+  try{
+    const o=JSON.parse($('#dlg-area').value);
+    if(dlgMode==='design'||(o&&o.design&&!o.pop)){ normDesign(o&&o.design); const e=validateDesign(o.design); if(e) throw new Error(e); loadDesign(o.design); $('#dlg').hidden=true; if(mode!=='build') setMode('build'); }
+    else { loadRun(o); writeForm(Evo.settings); ED.d=clone(Evo.cfg.design); autosave(); $('#dlg').hidden=true; setMode('evolve'); }
+  }catch(e){ err.hidden=false; err.textContent = e instanceof SyntaxError ? 'That text is not valid. Paste the whole code, from the first { to the last }.' : e.message; }
+});
+$('#ed-export').addEventListener('click',()=>openDlg('design'));
+$('#run-export').addEventListener('click',()=>openDlg('export'));
+$('#run-import').addEventListener('click',()=>openDlg('import'));
+
+/* ===================== KEYS ===================== */
+document.addEventListener('keydown',e=>{
+  if(e.target.matches('input,select,textarea')) return;
+  if(!$('#dlg').hidden){ if(e.key==='Escape') $('#dlg').hidden=true; return; }
+  if(mode==='build'){
+    const map={j:'joint',b:'bone',m:'muscle',s:'spring',h:'hinge',e:'head',v:'move',x:'delete'}; const k=e.key.toLowerCase();
+    if((e.ctrlKey||e.metaKey)&&k==='z'){ e.preventDefault(); $('#ed-undo').click(); return; }
+    if(map[k]&&!e.ctrlKey&&!e.metaKey) setTool(map[k]);
+    else if(k==='-'||k==='_') setEdZoom(ED.zoom/1.25); else if(k==='='||k==='+') setEdZoom(ED.zoom*1.25);
+  } else if(e.key===' '){ e.preventDefault(); setPaused(!V.paused); }
+  else if(e.key==='-'||e.key==='_') setZoom(V.zoom/1.25);
+  else if(e.key==='='||e.key==='+') setZoom(V.zoom*1.25);
+  else if(e.key==='0') setZoom(1);
+});
+
+/* ===================== RANDOM CREATURES ===================== */
+const rnd=(a,b)=>a+Math.random()*(b-a), pickOne=a=>a[Math.floor(Math.random()*a.length)], chance=p=>Math.random()<p;
+function shuffled(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+const SYL1=['Zor','Bli','Mu','Kra','Pip','Dun','Fli','Glo','Wob','Tri','Ska','Nim','Ru','Vex','Lo','Qua','Bo','Zi','Gru','Spl','Fen','Mor','Tik','Ola','Bram','Cuz','Dree','Hob'];
+const SYL2=['bit','dle','mo','rax','zle','ponk','tar','goo','nik','bo','rump','sket','dash','ling','oop','wix','ber','gle','strider','mop','kin','wump'];
+const EPITHETS=['Swift','Bold','Lucky','Dapper','Grim','Rapid','Steady','Wild','Proud','Sly','Brave','Quiet','Sunny','Rusty','Velvet','Midnight'];
+const KIND_LABEL={quad:'four-legged',hexa:'many-legged',biped:'two-legged',worm:'crawler',wheel:'roller',hopper:'hopper'};
+function speciesName(){ return pickOne(SYL1)+pickOne(SYL2); }
+/* Builds a random body from one of six plans with random proportions, knees, tendons and heads. */
+function genBody(kind){
+  const J=[],B=[],M=[],S=[],HG=[]; let head=-1;
+  const j=(x,y)=>{ J.push([Math.round(x*100)/100, Math.round(Math.max(0,y)*100)/100]); return J.length-1; };
+  const b=(p,q)=>{ const e=B.findIndex(x=>(x[0]===p&&x[1]===q)||(x[0]===q&&x[1]===p)); if(e>=0) return e; B.push([p,q]); return B.length-1; };
+  const m=(p,q)=>{ if(p>=0&&q>=0&&p!==q && !M.some(x=>(x[0]===p&&x[1]===q)||(x[0]===q&&x[1]===p))) M.push([p,q]); };
+  const boneOf=(p,q)=>B.findIndex(x=>(x[0]===p&&x[1]===q)||(x[0]===q&&x[1]===p));
+  const leg=(h,tb)=>{ const hx=J[h][0], hy=J[h][1], fx=hx+rnd(-0.4,0.4);
+    if(hy<0.4 || chance(0.15)){ const f=j(fx,0), lb=b(h,f); m(tb,lb); return; }
+    const dir=chance(.5)?1:-1, k=j((hx+fx)/2+dir*rnd(0.1,0.4), hy*rnd(0.4,0.62)), f=j(fx,0), b1=b(h,k), b2=b(k,f);
+    m(tb,b1); m(b1,b2); if(chance(.5)) HG.push([b1,b2,0]); if(chance(.3)) S.push([h,f,Math.floor(rnd(0,3))]); };
+  const addHead=(front,prev)=>{ const fx=J[front][0], fy=J[front][1], n=j(fx+rnd(0.25,0.6), fy+rnd(0.3,0.7)), nb=b(front,n);
+    if(chance(.5)) b(prev,n); else m(boneOf(front,prev),nb); head=n; };
+  kind=kind||pickOne(['quad','quad','quad','hexa','hexa','biped','hopper','hopper','wheel']);
+  if(kind==='quad'||kind==='hexa'){
+    const n=kind==='hexa'?pickOne([3,4]):pickOne([2,3]), y=kind==='hexa'?rnd(0.5,0.9):rnd(0.8,1.35), sp=rnd(0.55,0.95), T=[];
+    for(let i=0;i<n;i++) T.push(j(i*sp-(n-1)*sp/2, y+rnd(-0.1,0.1)));
+    const TB=[]; for(let i=0;i<n-1;i++) TB.push(b(T[i],T[i+1]));
+    if(chance(.45)){ const top=j(0,y+rnd(0.25,0.5)); b(T[0],top); b(T[n-1],top); }
+    if(n>2 && chance(.6)) m(TB[0],TB[1]);
+    const at=kind==='hexa'?T.map((t,i)=>i):[0,n-1];
+    at.forEach(i=>leg(T[i],TB[Math.min(i,n-2)]));
+    if(chance(.75)) addHead(T[n-1],T[n-2]);
+    if(chance(.35)){ const tl=j(J[T[0]][0]-rnd(0.4,0.8), J[T[0]][1]+rnd(0,0.4)); b(T[0],tl); S.push([tl,T[1],0]); }
+  } else if(kind==='biped'){
+    const hip=j(0,rnd(1.0,1.4)), top=j(rnd(-0.1,0.25), J[hip][1]+rnd(0.5,0.85)), tb=b(hip,top);
+    leg(hip,tb); leg(hip,tb);
+    if(chance(.5)){ const tl=j(-rnd(0.4,0.7), J[hip][1]+rnd(-0.1,0.2)), tlb=b(hip,tl); m(tb,tlb); }
+    head=top;
+  } else if(kind==='worm'){
+    const n=pickOne([4,5,6]), sp=rnd(0.35,0.5), y=rnd(0.1,0.2), T=[];
+    for(let i=0;i<n;i++) T.push(j(i*sp-(n-1)*sp/2, y));
+    const TB=[]; for(let i=0;i<n-1;i++) TB.push(b(T[i],T[i+1]));
+    for(let i=0;i<n-2;i++) m(TB[i],TB[i+1]);
+    if(chance(.6)) for(let i=0;i+2<n;i+=2) S.push([T[i],T[i+2],0]);
+    if(chance(.6)){ const hd=j(J[T[n-1]][0]+rnd(.25,.4), y+rnd(.3,.5)), hb=b(T[n-1],hd); m(TB[n-2],hb); }
+  } else if(kind==='wheel'){
+    const n=pickOne([6,7,8]), r=rnd(0.55,0.85), cy=r+0.02;
+    for(let k=0;k<n;k++){ const a=-Math.PI/2+Math.PI/n+k*2*Math.PI/n; j(r*Math.cos(a), cy+r*Math.sin(a)); }
+    for(let k=0;k<n;k++) b(k,(k+1)%n);
+    for(let k=0;k<n;k++) S.push([k,(k+2)%n,2]);
+    const h=Math.floor(n/2); for(let k=0;k<h;k++) m(k,(k+h)%n);
+  } else { // hopper
+    const y=rnd(1.0,1.3), a=j(-0.55,y), f=j(rnd(0.3,0.5),y+rnd(0.1,0.3)), t=j(rnd(-0.1,0.2),y+rnd(0.4,0.65));
+    const ab=b(a,f); b(f,t); b(t,a);
+    leg(a,ab); if(chance(.5)) leg(f,ab);
+    const tl=j(-rnd(1.1,1.5), rnd(0.4,0.8)); b(a,tl); S.push([tl,f,1]);
+    if(chance(.6)) head=t;
+  }
+  const minY=Math.min(...J.map(p=>p[1])); if(minY>0) J.forEach(p=>p[1]=Math.round((p[1]-minY)*100)/100);
+  return normDesign({name:speciesName(), kind, joints:J, bones:B, muscles:M, springs:S, hinges:HG, head});
+}
+const VIABLE_OPTS={energy:0,ko:true,muscles:'smooth'};
+/* A body is kept only if it is valid, connected, and stands on its own with the brain switched off. */
+function viable(d){
+  if(validateDesign(d)||connectedWarning(d)||d.muscles.length<1||d.joints.length>18) return false;
+  const cfg=makeCfg(d,{...DEFAULTS,task:'running',time:4}), sim=new Sim(cfg,[new Float32Array(cfg.layout.nGenes)],null,VIABLE_OPTS);
+  while(!sim.done) sim.step(); const b0=sim.bodies[0];
+  return !b0.dead && !b0.ko && Math.abs(b0.cx-b0.sx)<1.5;
+}
+/* ...and only if a few random brains can already shuffle it half a metre, a sign it can learn to move. */
+function mobile(d){ const cfg=makeCfg(d,{...DEFAULTS,task:'running',time:4}); let best=0;
+  for(let k=0;k<4;k++){ const sim=new Sim(cfg,[randomGenome(cfg.layout)],null,VIABLE_OPTS), b=sim.bodies[0]; while(!sim.done) sim.step(); if(!b.dead) best=Math.max(best,Math.abs(b.cx-b.sx)); }
+  return best>=0.5; }
+/* Freeform creatures: a skeleton grown at random from a seed joint, then braced, muscled and finished at random. */
+const ODDITY=['oddity','tangle','critter','contraption','beast','scuttler','wobbler','sprawler'];
+function growFreeform(){
+  const S=rnd(0.55,1.5), N=4+Math.floor(Math.random()*10), J=[[0,rnd(0.5,1.5)*S]], B=[], adj=[[]];
+  const near=(a,b)=>Math.hypot(J[a][0]-J[b][0],J[a][1]-J[b][1]);
+  const bonded=(a,b)=>B.some(x=>(x[0]===a&&x[1]===b)||(x[0]===b&&x[1]===a));
+  const addBone=(a,b)=>{ if(a===b||bonded(a,b)) return; B.push([a,b]); adj[a].push(b); adj[b].push(a); };
+  const style=Math.random();   // how the skeleton tends to grow: sprawling, leggy (downward) or tall
+  while(J.length<N){
+    const p=Math.floor(Math.random()*J.length);
+    let ang = style<0.4 ? rnd(0,TAU) : style<0.75 ? -Math.PI/2+rnd(-1.1,1.1) : (Math.random()<0.5?rnd(0.2,2.9):-Math.PI/2+rnd(-0.8,0.8));
+    const len=rnd(0.3,1.0)*S; let x=J[p][0]+Math.cos(ang)*len, y=J[p][1]+Math.sin(ang)*len;
+    if(y<0) y=Math.random()<0.6?0:-y*0.5;
+    J.push([x,y]); adj.push([]); addBone(p,J.length-1);
+  }
+  // braces: extra bones between nearby joints make rigid triangles and loops
+  const braces=Math.floor(Math.random()*(N/2+1));
+  for(let k=0;k<braces;k++){ const a=Math.floor(Math.random()*N), b=Math.floor(Math.random()*N); if(a!==b && near(a,b)<1.3*S) addBone(a,b); }
+  // muscles: on random pairs of bones that meet at a joint, plus the odd long one across the body
+  const M=[], boneIdx=(a,b)=>B.findIndex(x=>(x[0]===a&&x[1]===b)||(x[0]===b&&x[1]===a));
+  const keen=rnd(0.35,0.8);
+  for(let j=0;j<N;j++){ const nb=adj[j]; for(let p=0;p<nb.length;p++) for(let q=p+1;q<nb.length;q++) if(Math.random()<keen){ const b1=boneIdx(j,nb[p]), b2=boneIdx(j,nb[q]); if(!M.some(m=>(m[0]===b1&&m[1]===b2)||(m[0]===b2&&m[1]===b1))) M.push([b1,b2]); } }
+  const cross=Math.floor(Math.random()*3); for(let k=0;k<cross&&B.length>2;k++){ const b1=Math.floor(Math.random()*B.length), b2=Math.floor(Math.random()*B.length); if(b1!==b2 && !M.some(m=>(m[0]===b1&&m[1]===b2)||(m[0]===b2&&m[1]===b1))) M.push([b1,b2]); }
+  while(M.length>12) M.splice(Math.floor(Math.random()*M.length),1);
+  // tendons and knees
+  const Sp=[], ns=Math.floor(Math.random()*4);
+  for(let k=0;k<ns;k++){ const a=Math.floor(Math.random()*N), b=Math.floor(Math.random()*N); if(a!==b && !bonded(a,b) && near(a,b)<1.8*S && !Sp.some(s=>(s[0]===a&&s[1]===b)||(s[0]===b&&s[1]===a))) Sp.push([a,b,Math.floor(Math.random()*3)]); }
+  const HG=[], hc=rnd(0,0.5);
+  for(let j=0;j<N;j++) if(adj[j].length===2 && Math.random()<hc) HG.push([boneIdx(j,adj[j][0]),boneIdx(j,adj[j][1]),Math.random()<0.5?0:1]);
+  const minY=Math.min(...J.map(p=>p[1])); J.forEach(p=>{ p[0]=Math.round(p[0]*100)/100; p[1]=Math.round((p[1]-minY)*100)/100; });
+  let head=-1; if(Math.random()<0.55){ let hi=0; J.forEach((p,i)=>{ if(p[1]>J[hi][1]) hi=i; }); if(J[hi][1]>0.5) head=hi; }
+  const feet=J.filter(p=>p[1]<0.03).length;
+  return normDesign({name:speciesName(), kind:'freeform', label:`${feet}-footed ${pickOne(ODDITY)}`, joints:J, bones:B, muscles:M, springs:Sp, hinges:HG, head});
+}
+/* A template body with random growths bolted on: an extra limb, tail, antenna or brace. */
+function mutantOf(kind){
+  const d=genBody(kind), J=d.joints, B=d.bones, M=d.muscles, n=1+Math.floor(Math.random()*3);
+  for(let k=0;k<n;k++){ const p=Math.floor(Math.random()*J.length), ang=rnd(0,TAU), len=rnd(0.3,0.8);
+    J.push([J[p][0]+Math.cos(ang)*len, Math.max(0,J[p][1]+Math.sin(ang)*len)]); const nb=B.length; B.push([p,J.length-1]);
+    const other=B.findIndex((b,i)=>i!==nb&&(b[0]===p||b[1]===p)); if(other>=0 && Math.random()<0.75) M.push([other,nb]); }
+  J.forEach(p=>{ p[0]=Math.round((p[0]*rnd(0.85,1.15))*100)/100; if(p[1]>0.03) p[1]=Math.round(p[1]*rnd(0.85,1.2)*100)/100; });
+  d.name=speciesName(); d.label='mutant '+(KIND_LABEL[d.kind]||'creature'); d.kind='mutant';
+  return normDesign(d);
+}
+function anyBody(){ const r=Math.random(); return r<0.55?growFreeform():r<0.8?mutantOf():genBody(); }
+function bodyLabel(d){ return d.label||KIND_LABEL[d.kind]||'creature'; }
+/* Body mutation for foals: same joints, bones and muscles (so the parent's brain still fits) but reshaped. */
+function mutateBody(d0){
+  for(let tries=0;tries<20;tries++){
+    const d=normDesign(clone(d0)), s=rnd(0.06,0.18);
+    d.joints=d.joints.map(p=>[Math.round((p[0]+gauss()*s)*100)/100, p[1]<0.03?0:Math.max(0.05,Math.round((p[1]+gauss()*s)*100)/100)]);
+    d.springs=d.springs.map(sp=>[sp[0],sp[1],Math.random()<0.3?Math.floor(Math.random()*3):sp[2]]);
+    d.hinges=d.hinges.map(h=>[h[0],h[1],Math.random()<0.2?1-(h[2]|0):h[2]]);
+    if(viable(d)) return d;
+  }
+  return normDesign(clone(d0));
+}
+
+function genViableBody(kind){ for(let i=0;i<120;i++){ const d=kind?genBody(kind):anyBody(); if(viable(d)&&mobile(d)) return d; } return normDesign(clone(PRESETS[0])); }
+
+/* ===================== TRAINING CAMP: a small, separate evolution per racer ===================== */
+const CAMP_OPTS={energy:0,ko:true,muscles:'smooth',randPhase:true}, CAMP_POP=20, CAMP_GENS=16, CAMP_TIME=6, BREED_N=8, BREAK_GENS=3, FOAL_GENS=8, OWN_TRAIN=6, TRAIN_COST=15, MUTATE_COST=5, PURSE=[40,15,5];
+function campTour(order){ let r=order.length; for(let i=0;i<3;i++) r=Math.min(r,Math.floor(Math.random()*order.length)); return order[r]; }
+function campCross(lay,a,b){ const c=new Float32Array(a.length); for(const L of lay.layers) for(let o=0;o<L.nOut;o++){ const src=Math.random()<0.5?a:b, off=L.off+o*(L.nIn+1); for(let i=0;i<=L.nIn;i++) c[off+i]=src[off+i]; } c[lay.nW]=Math.random()<0.5?a[lay.nW]:b[lay.nW]; return c; }
+function campMutate(g,s){ const s2=clamp(s*Math.exp(gauss()/Math.sqrt(g.length)),0.002,0.6); for(let i=0;i<g.length;i++) g[i]=clamp(g[i]+gauss()*s2,-8,8); return s2; }
+function newLine(cfg,A=0){ return {cfg, A, pop:Array.from({length:CAMP_POP},()=>randomGenome(cfg.layout)), sig:Array(CAMP_POP).fill(0.05), sim:null, best:0, champ:null}; }
+function lineSim(ln){ ln.sim=new Sim(ln.A?{...ln.cfg,task:bumpTask(ln.A)}:ln.cfg,ln.pop,makeJitter(ln.cfg.C),CAMP_OPTS); }
+function breedLine(ln){
+  const bodies=ln.sim.bodies, f=bodies.map(b=>b.dead?-1e9:b.fit), order=[...f.keys()].sort((a,b)=>f[b]-f[a]);
+  for(const b of bodies) if(!b.dead) ln.best=Math.max(ln.best,b.cx-b.sx);
+  ln.champ=Float32Array.from(ln.pop[order[0]]);
+  const np=[], ns=[];
+  for(let e=0;e<2;e++){ np.push(Float32Array.from(ln.pop[order[e]])); ns.push(ln.sig[order[e]]); }
+  while(np.length<CAMP_POP){ const i=campTour(order); let g=Math.random()<0.3?campCross(ln.cfg.layout,ln.pop[i],ln.pop[campTour(order)]):Float32Array.from(ln.pop[i]); ns.push(campMutate(g,ln.sig[i])); np.push(g); }
+  ln.pop=np; ln.sig=ns; ln.sim=null;
+}
+
+/* ===================== PLAY: CREATURE DERBY ===================== */
+const DERBY_OPTS={energy:0,ko:true,muscles:'smooth',randPhase:true};
+/* The going: each race is run on gentle random bumps, the same for every lane. Warm-ups run on fresh bumps of the same going. */
+const GOINGS=[{name:'firm',A:0.02},{name:'good',A:0.045},{name:'rough',A:0.075}];
+function bumpTask(A){ const p=[Math.random()*TAU,Math.random()*TAU,Math.random()*TAU], k=[rnd(1.1,1.6),rnd(2.3,3.1),rnd(4.5,6)];
+  const H=x=>{ if(x<0.5) return 0; const r=Math.min(1,(x-0.5)/1.5); return A*r*(0.55*Math.sin(k[0]*x+p[0])+0.3*Math.sin(k[1]*x+p[1])+0.15*Math.sin(k[2]*x+p[2])+0.5); };
+  return {...TASKS.running, H, flat:false}; }
+const RACE_CAP=30, FIELD_N=5, MARGIN=0.1, TRIALS=10, SHRINK=0.04, STEP_M=0.25, MAX_TRACK=80;
+const RACER_COLORS=['#2F7BD0','#D0473A','#3FA772','#D08A1E','#8458C9','#1F9AA6','#C2508F','#7A8B2E','#B5652B','#5560D6'];
+const fmtOdds=o=>o<2?o.toFixed(2):o.toFixed(1);
+function updWallet(){ $('#d-wallet').textContent=Math.round(DB.wallet); }
+const DB={wallet:100, raceNo:1, loans:0, type:'bloodline', source:'random', ...(store.get('cel.derby')||{})};
+function saveDerby(){ store.set('cel.derby',{wallet:DB.wallet,raceNo:DB.raceNo,loans:DB.loans,type:DB.type,source:DB.source}); }
+const D={state:'setup', race:null, bets:[], stake:10, speed:1, comm:[], enterYou:false, slime:true, camX:0, acc:0};
+const dCv=$('#derby-canvas');
+function ordinal(n){ const s=['th','st','nd','rd'], v=n%100; return n+(s[(v-20)%10]||s[v]||s[0]); }
+const raceCfg=d=>makeCfg(d,{...DEFAULTS,task:'running',time:CAMP_TIME});
+
+function youEntry(){
+  if(!Evo.cfg || Evo.cfg.key!=='running' || !Evo.champs.length) return null;
+  const S=Evo.settings, cfg=makeCfg(Evo.cfg.design,{...S,task:'running',time:CAMP_TIME}), g=Evo.champs[Evo.champs.length-1];
+  if(!g || g.length!==cfg.layout.nGenes) return null;
+  return {name:'Your '+(Evo.cfg.design.name||'creature'), species:'trained by you', design:Evo.cfg.design, cfg, genome:Float32Array.from(g), color:'#E0457B', opts:{energy:0,ko:S.ko!==false,muscles:S.muscles||'smooth',randPhase:true}, trained:true};
+}
+function renderSetup(){
+  $$('#d-type button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===DB.type)));
+  $$('#d-src button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===DB.source)));
+  $('#d-src-f').hidden=DB.type!=='bloodline';
+  $('#d-type-note').textContent = DB.type==='bloodline'
+    ? 'Five racers share one body. Each comes from its own lineage, evolved separately in a short training camp, so you are betting on whose evolution found the better gait.'
+    : 'Five different randomly generated creatures, each trained in its own camp. No handicaps: the odds tell you who the bookmaker fancies.';
+  const mine=DB.type==='bloodline'&&DB.source==='mine', bad=mine&&validateDesign(normDesign(clone(ED.d)));
+  $('#d-src-msg').hidden=!bad; if(bad) $('#d-src-msg').textContent='Your design in Build is not ready: '+bad;
+  $('#d-breed').disabled=!!bad;
+  const y=youEntry();
+  $('#d-you-sec').hidden=DB.type!=='open';
+  $('#d-enter').disabled=!y; $('#d-enter').textContent=D.enterYou?'Withdraw your champion':'Enter your champion';
+  $('#d-you-note').textContent = y ? (D.enterYou?`${y.name} from generation ${Evo.champs.length} joins the next open field, already trained.`:`Your best ${Evo.cfg.design.name||'creature'} from generation ${Evo.champs.length} can join the next open field.`)
+    : 'Evolve a creature on the Running task and its champion can join an open field.';
+}
+function showSecs(){ const st=D.state;
+  $('#d-setup-sec').hidden=st!=='setup'; $('#d-card-sec').hidden=st==='setup'; $('#d-own-sec').hidden=!['betting','done','between','countdown','racing'].includes(st); renderOwn();
+  $('#d-slip-sec').hidden=!['betting','countdown','racing'].includes(st); $('#d-results-sec').hidden=st!=='done';
+  $('#d-skip').disabled=!(st==='racing'||st==='countdown'); }
+function setState(st){ D.state=st; showSecs(); }
+/* Breed a new field: one random body in five bloodlines, or five different random bodies. Each racer then trains in its own camp. */
+function breedField(){
+  if(D.own){ const back=Math.round(D.ownPrice/2); DB.wallet+=back; saveDerby(); updWallet(); D.own=null; D.comm=[]; }
+  const colors=shuffled(RACER_COLORS), racers=[], going=pickOne(GOINGS); let title, species='';
+  if(DB.type==='bloodline'){
+    let d; if(DB.source==='mine' && !validateDesign(normDesign(clone(ED.d)))){ d=normDesign(clone(ED.d)); d.name=ED.d.name||'Your design'; d.kind=d.kind||'custom'; } else d=genViableBody();
+    const cfg=raceCfg(d), ep=shuffled(EPITHETS); species=d.name;
+    for(let i=0;i<BREED_N;i++) racers.push({name:ep[i]+' '+d.name, species:'bloodline '+(i+1), design:d, cfg, color:colors[i]});
+    title='The '+d.name+' Stakes';
+  } else {
+    for(let i=0;i<BREED_N;i++){ const d=genViableBody(); racers.push({name:d.name, species:bodyLabel(d), design:d, cfg:raceCfg(d), color:colors[i]}); }
+    const y=D.enterYou?youEntry():null; if(y) racers[BREED_N-1]=y;
+    title='Open Field';
+  }
+  for(const r of racers){ r.opts=r.opts||DERBY_OPTS; r.trials=[]; r.samples=[]; r.h=0; r.oW=0; r.oP=0; r.gens=r.trained?0:CAMP_GENS; r.rec={runs:0,w:0,p:0};
+    if(!r.trained){ r.line=newLine(r.cfg); r.genome=r.line.pop[0]; } r.sim=new Sim(r.cfg,[r.genome],null,r.opts); r.body=r.sim.bodies[0]; }
+  D.race={no:DB.raceNo, sno:1, type:DB.type, title, racers, L:null, gen:0, li:0, going, task:bumpTask(going.A)};
+  for(const r of racers){ r.rcfg={...r.cfg, task:D.race.task}; r.sim=new Sim(r.rcfg,[r.genome],null,r.opts); r.body=r.sim.bodies[0]; }
+  D.bets=[]; D.comm=[]; D.camX=0; D.t=0; renderComm();
+  setState('camp'); renderCard(); renderSlip();
+}
+function campWork(){
+  const R=D.race, todo=R.racers.filter(r=>!r.trained), t0=performance.now();
+  if(!todo.length){ return startOdds(); }
+  while(performance.now()-t0<24){
+    const r=todo[R.li], ln=r.line; if(!ln.sim) lineSim(ln);
+    for(let k=0;k<40 && !ln.sim.done;k++) ln.sim.step();
+    if(ln.sim.done){ breedLine(ln); r.genome=ln.champ; r.sim=new Sim(r.rcfg,[r.genome],null,r.opts); r.body=r.sim.bodies[0];
+      R.li++; if(R.li>=todo.length){ R.li=0; R.gen++; if(R.gen>=CAMP_GENS){ startOdds(); return; } } }
+  }
+  $('#d-odds-wait').hidden=false; $('#d-odds-wait').textContent=`Training camp: generation ${R.gen+1} of ${CAMP_GENS}. Eight racers are evolving their own ways of moving; the five closest in pace will make the race.`;
+}
+/* Qualifying: of the seven bred, the five with the most similar pace make the race, so the field is competitive without handicaps. */
+function qualify(){
+  const R=D.race; if(R.racers.length<=FIELD_N) return;
+  for(const r of R.racers){ let sum=0; for(let k=0;k<3;k++){ const sim=new Sim({...r.cfg,task:bumpTask(R.going.A)},[r.genome],makeJitter(r.cfg.C),r.opts), b=sim.bodies[0]; while(sim.t<6-1e-9){ sim.step(); if(b.dead) break; } sum+=b.dead?0:Math.max(0,b.cx-b.sx); } r.q=sum/3/6; }
+  const you=R.racers.find(r=>r.trained), others=R.racers.filter(r=>!r.trained).sort((a,b)=>a.q-b.q), need=FIELD_N-(you?1:0);
+  let best=null;
+  for(let i=0;i+need<=others.length;i++){ const w=others.slice(i,i+need), ps=w.map(r=>r.q).concat(you?[you.q]:[]), ratio=(Math.max(...ps)+0.05)/(Math.min(...ps)+0.05); if(!best||ratio<best.ratio) best={w,ratio}; }
+  const keep=new Set(you?[...best.w,you]:best.w), cut=R.racers.filter(r=>!keep.has(r));
+  R.racers=R.racers.filter(r=>keep.has(r)); R.tall=null;
+  if(cut.length) say(`${cut.map(r=>r.name).join(' and ')} ${cut.length>1?'miss':'misses'} the cut.`);
+}
+function startOdds(){ const R=D.race; qualify(); for(const r of R.racers){ r.trials=[]; r.sim=new Sim(r.rcfg,[r.genome],null,r.opts); r.body=r.sim.bodies[0]; } D.job=0; setState('odds'); renderCard(); }
+/* One warm-up run: the moment the racer first reaches every quarter metre, and how far it got in 10 seconds. */
+function runTrial(r){
+  const K=MAX_TRACK/STEP_M, reach=new Float32Array(K+1).fill(Infinity); reach[0]=0;
+  const sim=new Sim({...r.cfg,task:bumpTask(D.race.going.A)},[r.genome],makeJitter(r.cfg.C),r.opts), b=sim.bodies[0]; let k=1, far=0, d10=0;
+  while(sim.t<RACE_CAP-1e-9 && k<=K){ sim.step(); if(b.dead) break; const d=b.cx-b.sx; far=Math.max(far,d); if(sim.t<=10) d10=d; while(k<=K && d>=k*STEP_M) reach[k++]=sim.t; }
+  return {reach, far:b.dead?-99:far, d10:b.dead?0:d10};
+}
+function trialTime(tr,dist){ const k=Math.round(dist/STEP_M); return k<tr.reach.length && isFinite(tr.reach[k]) ? tr.reach[k] : RACE_CAP+(dist-tr.far); }
+const median=a=>{ const b=a.slice().sort((x,y)=>x-y); return b[Math.floor(b.length/2)]; };
+function oddsWork(){
+  const R=D.race, total=R.racers.length*TRIALS, t0=performance.now();
+  while(performance.now()-t0<24){
+    const r=R.racers[Math.floor(D.job/TRIALS)]; r.trials.push(runTrial(r)); D.job++;
+    if(D.job>=total){ setTrack(); setOdds(); setState('betting'); renderCard(); renderSlip(); return; }
+  }
+  $('#d-odds-wait').hidden=false; $('#d-odds-wait').textContent=`The bookmaker is watching the warm-ups… ${Math.round(D.job/total*100)}%`;
+}
+/* Track length: about ten seconds of running for a typical racer in this field. No head starts. */
+function setTrack(){
+  const R=D.race, pace=R.racers.map(r=>median(r.trials.map(t=>t.d10)));
+  R.L=clamp(Math.round(median(pace)),5,60);
+  R.racers.forEach((r,i)=>{ r.prevPace=r.pace; r.pace=pace[i]/10; r.samples=r.trials.map(t=>trialTime(t,R.L));
+    const ok=r.samples.filter(v=>v<RACE_CAP), m=ok.length?ok.reduce((a,v)=>a+v,0)/ok.length:0, sd=ok.length>1?Math.sqrt(ok.reduce((a,v)=>a+(v-m)**2,0)/ok.length):0;
+    r.steady = ok.length<r.samples.length*0.6 ? 'often fails to finish' : sd/m<0.06 ? 'very steady' : sd/m<0.15 ? 'steady' : 'erratic'; });
+}
+function setOdds(){
+  const R=D.race, n=R.racers.length, W=new Array(n).fill(0), P=new Array(n).fill(0), N=6000;
+  for(let k=0;k<N;k++){ let b1=-1,v1=Infinity,b2=-1,v2=Infinity;
+    for(let i=0;i<n;i++){ const sm=R.racers[i].samples, v=sm[Math.floor(Math.random()*sm.length)]+Math.random()*1e-6;
+      if(v<v1){ b2=b1; v2=v1; b1=i; v1=v; } else if(v<v2){ b2=i; v2=v; } }
+    W[b1]++; P[b1]++; if(b2>=0) P[b2]++; }
+  R.racers.forEach((r,i)=>{ r.pWin=(1-SHRINK)*W[i]/N+SHRINK/n; r.pPlace=(1-SHRINK)*P[i]/N+SHRINK*2/n;
+    r.oW=clamp(Math.round((1-MARGIN)/r.pWin*100)/100,1.05,150); r.oP=clamp(Math.round((1-MARGIN)/r.pPlace*100)/100,1.02,25); });
+  $('#d-odds-wait').hidden=true;
+}
+function renderCard(){
+  const R=D.race; if(!R) return;
+  const Ltxt=(R.L?R.L+' m':'length set after warm-ups')+' · going: '+R.going.name;
+  $('#d-race-no').textContent='Race '+R.no+' · season race '+R.sno+(R.type==='bloodline'?' · bloodlines':' · open field'); $('#d-race-name').textContent=R.title; $('#d-race-sub').textContent=Ltxt+' · '+R.racers.length+' runners';
+  $('#d-card-title').textContent=R.title; $('#d-card-meta').textContent=(R.L?R.L+' m · ':'')+R.going.name;
+  const list=$('#d-racers'); list.innerHTML='';
+  R.racers.forEach((r,i)=>{
+    const row=document.createElement('div'); row.className='racer'+(r===D.own?' mine':''); row.style.setProperty('--rc',r.color);
+    const can=D.state==='betting', has=t=>D.bets.some(b=>b.ri===i&&b.type===t);
+    const delta=r.prevPace!=null&&r.pace!=null&&Math.abs(r.pace-r.prevPace)>=0.05?(r.pace>r.prevPace?` ▲${(r.pace-r.prevPace).toFixed(1)}`:` ▼${(r.prevPace-r.pace).toFixed(1)}`):'';
+    const info = D.state==='camp' ? (r.trained?'already trained':'in training camp') : (D.state==='odds'||D.state==='between'||r.pace==null) ? (r.isFoal&&!r.rec.runs?'foal in training':'training') : `${r.pace.toFixed(1)} m/s${delta} · ${r.steady}`;
+    const hist = r.isFoal&&!r.rec.runs ? r.parent : r.rec&&r.rec.runs ? `${r.rec.w}W ${r.rec.p}P in ${r.rec.runs} · gen ${r.gens}` : `gen ${r.gens||0}`;
+    row.innerHTML=`<canvas width="300" height="120" aria-hidden="true"></canvas><div class="ri"><b></b><span>${r.species}${r.mutated?' · mutated':''}</span><span>${info}</span><span class="hist"></span></div>
+      <div class="ob"><button class="oddbtn${has('win')?' has':''}" data-t="win" ${can?'':'disabled'}>Win<b>${r.oW?'×'+fmtOdds(r.oW):'…'}</b></button><button class="oddbtn${has('place')?' has':''}" data-t="place" ${can?'':'disabled'}>Place<b>${r.oP?'×'+fmtOdds(r.oP):'…'}</b></button></div>`;
+    row.querySelector('.ri b').textContent=r.name; row.querySelector('.hist').textContent=hist;
+    if(r===D.own){ const bd=document.createElement('span'); bd.className='badge'; bd.textContent='yours'; row.querySelector('.ri b').appendChild(bd); }
+    row.querySelectorAll('.oddbtn').forEach(b=>b.onclick=()=>placeBet(i,b.dataset.t));
+    list.appendChild(row); drawThumb(row.querySelector('canvas'),r.design);
+  });
+}
+function placeBet(ri,type){
+  const msg=$('#d-bet-msg'); msg.hidden=true;
+  if(D.state!=='betting') return;
+  if(DB.wallet<D.stake){ msg.hidden=false; msg.textContent=`You have ${Math.round(DB.wallet)} coins, not enough for a ${D.stake}-coin bet. Pick a smaller stake.`; return; }
+  DB.wallet-=D.stake; D.bets.push({ri,type,stake:D.stake}); saveDerby(); updWallet(); renderCard(); renderSlip();
+}
+function removeBet(k){ if(D.state!=='betting') return; DB.wallet+=D.bets[k].stake; D.bets.splice(k,1); saveDerby(); updWallet(); renderCard(); renderSlip(); }
+function renderSlip(){
+  const R=D.race, L=$('#d-bets'); L.innerHTML=''; if(!R) return;
+  if(!D.bets.length){ const p=document.createElement('p'); p.className='note'; p.textContent=D.state==='betting'?'Tap a Win or Place price on the race card to bet.':'No bets on this race.'; L.appendChild(p); }
+  D.bets.forEach((b,k)=>{ const r=R.racers[b.ri], odd=b.type==='win'?r.oW:r.oP, it=document.createElement('div'); it.className='bet';
+    it.innerHTML=`<span class="grow"></span><span class="meta">${b.stake} at ×${fmtOdds(odd)} → ${Math.round(b.stake*odd)}</span>`;
+    it.querySelector('.grow').textContent=`${r.name} to ${b.type==='win'?'win':'place'}`;
+    if(D.state==='betting'){ const x=document.createElement('button'); x.className='btn small'; x.textContent='Remove'; x.onclick=()=>removeBet(k); it.appendChild(x); }
+    L.appendChild(it); });
+  const tot=D.bets.reduce((a,b)=>a+b.stake,0); $('#d-slip-total').textContent=tot?tot+' staked':'';
+  const go=$('#d-go'); go.disabled=D.state!=='betting'; go.textContent=D.bets.length?'Start race':'Watch without betting';
+  $('#d-loan').hidden=!(D.state==='betting' && DB.wallet<5 && !D.bets.length);
+  $$('#d-stake button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.st===D.stake)));
+}
+function say(t){ D.comm.push(t); if(D.comm.length>3) D.comm.shift(); renderComm(); }
+function renderComm(){ const c=$('#d-comm'); c.innerHTML=''; for(const t of D.comm){ const s=document.createElement('span'); s.textContent=t; c.appendChild(s); } }
+function startRace(){
+  const R=D.race; if(D.state!=='betting') return;
+  for(const r of R.racers){ r.sim=new Sim(r.rcfg,[r.genome],makeJitter(r.cfg.C),r.opts); r.body=r.sim.bodies[0]; r.finT=null; r.prev=0; r.wasKO=false; r.closeSaid=false; }
+  D.cd=2.4; D.t=0; D.lead=-1; D.leadT=0; D.firstFin=null; D.acc=0; D.comm=[]; renderComm();
+  setState('countdown'); renderCard(); renderSlip();
+}
+function progress(r){ return r.finT!=null ? 1e6-r.finT : (r.body.dead?-1e6:r.body.cx-r.body.sx); }
+function raceStep(){
+  const R=D.race, L=R.L;
+  for(const r of R.racers){ if(r.body.dead) continue; r.sim.step(); const d=r.body.cx-r.body.sx;
+    if(r.finT==null && d>=L){ const f=(L-r.prev)/Math.max(1e-6,d-r.prev); r.finT=D.t+f*DT; onFinish(r); }
+    r.prev=d; }
+  D.t+=DT;
+}
+function onFinish(r){
+  const R=D.race, done=R.racers.filter(x=>x.finT!=null), place=done.length;
+  if(place===1){ D.firstFin=D.t; say(`${r.name} crosses the line first in ${r.finT.toFixed(2)} s!`); }
+  else { const gap=r.finT-Math.min(...done.map(x=>x.finT)); say(place===2&&gap<0.15?`Photo finish! ${r.name} just misses out, ${gap.toFixed(2)} s behind.`:`${r.name} finishes ${ordinal(place)}.`); }
+}
+function raceEvents(){
+  const R=D.race, L=R.L;
+  let li=0; R.racers.forEach((r,i)=>{ if(progress(r)>progress(R.racers[li])) li=i; });
+  if(D.lead<0){ D.lead=li; D.leadT=D.t; }
+  else if(li!==D.lead && D.t-D.leadT>0.8 && D.firstFin==null){ D.lead=li; D.leadT=D.t; say(`${R.racers[li].name} takes the lead!`); }
+  for(const r of R.racers){
+    if(r.body.ko && !r.wasKO){ r.wasKO=true; say(`${r.name} has taken a tumble!`); }
+    if(!r.closeSaid && D.firstFin==null && r.finT==null && r.body.cx-r.body.sx>L-Math.max(1,L*0.15) && r===R.racers[li]){ r.closeSaid=true; say(`${r.name} is closing on the line…`); }
+  }
+}
+function raceOver(){ const R=D.race; return R.racers.every(r=>r.finT!=null||r.body.dead) || D.t>=RACE_CAP || (D.firstFin!=null && D.t-D.firstFin>8); }
+function derbyTick(dt){
+  if(D.state==='camp') return campWork();
+  if(D.state==='odds') return oddsWork();
+  if(D.state==='between') return betweenWork();
+  if(D.state==='countdown'){ D.cd-=dt; if(D.cd<=0){ setState('racing'); say('And they’re off!'); } return; }
+  if(D.state==='racing'){
+    D.acc+=dt*D.speed; let n=0; while(D.acc>=DT && n<300){ D.acc-=DT; raceStep(); n++; if(raceOver()) break; }
+    raceEvents(); if(raceOver()) finishRace();
+  }
+}
+function skipRace(){ if(D.state==='countdown'){ setState('racing'); say('And they’re off!'); } if(D.state!=='racing') return; while(!raceOver()) raceStep(); raceEvents(); for(const r of D.race.racers) delete r.body._slime; finishRace(); }
+function finishRace(){
+  const R=D.race; if(D.state==='done') return; setState('done');
+  const order=R.racers.map((r,i)=>i).sort((a,b)=>progress(R.racers[b])-progress(R.racers[a]));
+  let staked=0, won=0; const lines=[];
+  for(const b of D.bets){ staked+=b.stake; const pos=order.indexOf(b.ri), r=R.racers[b.ri];
+    const hit=b.type==='win'?pos===0:pos<=1, odd=b.type==='win'?r.oW:r.oP;
+    if(hit){ const pay=Math.round(b.stake*odd); won+=pay; lines.push(`${r.name} to ${b.type}: won ${pay}`); } else lines.push(`${r.name} to ${b.type}: lost ${b.stake}`); }
+  R.order=order;
+  order.forEach((ri,pos)=>{ const r=R.racers[ri]; r.rec.runs++; if(pos===0) r.rec.w++; else if(pos<=2) r.rec.p++; });
+  if(D.own){ const pos=order.indexOf(R.racers.indexOf(D.own)); if(pos>=0&&pos<PURSE.length){ won+=PURSE[pos]; D.ownEarn+=PURSE[pos]; lines.push(`Prize money for ${D.own.name} (${ordinal(pos+1)}): ${PURSE[pos]}`); } }
+  DB.wallet+=won; DB.raceNo++; saveDerby(); updWallet();
+  const box=$('#d-results'); box.innerHTML='';
+  order.forEach((ri,pos)=>{ const r=R.racers[ri], d=r.body.cx-r.body.sx, el=document.createElement('div'); el.className='res';
+    el.innerHTML=`<span class="pl">${ordinal(pos+1)}</span><span class="grow"><i class="isl-dot" style="background:${r.color}"></i><b></b></span><span class="tm">${r.finT!=null?r.finT.toFixed(2)+' s':(r.body.ko?'fell · ':'')+Math.max(0,d).toFixed(1)+' m'}</span>`;
+    el.querySelector('b').textContent=r.name; box.appendChild(el); });
+  const net=won-staked, pay=$('#d-payout');
+  pay.className='msg'+(net<0?' warn':'');
+  pay.innerHTML = lines.length ? `${lines.map(l=>l.replace(/&/g,'&amp;').replace(/</g,'&lt;')).join('<br>')}<br><b>${net>=0?'You’re up '+net:'You’re down '+(-net)} coins</b> on this race.` : 'No bets this time.';
+  $('#d-res-meta').textContent=R.L+' m';
+  renderCard(); renderOwn();
+}
+const ROMAN=['','','II','III','IV','V','VI','VII','VIII','IX','X'];
+function foalName(n){ const m=n.match(/^(.*?)(?: (II|III|IV|V|VI|VII|VIII|IX|X))?$/), k=m[2]?ROMAN.indexOf(m[2])+1:2; return m[1]+' '+(ROMAN[Math.min(k,10)]||'Jr'); }
+/* A foal: in bloodlines its brain is a cross of the winner and runner-up; in open fields it inherits the winner's brain
+   on a mutated copy of the winner's body. It then trains for a few generations of its own. */
+function makeFoal(win,sec,type,color){
+  const R=D.race, sire=win.trained?(sec&&!sec.trained?sec:null):win;
+  if(!sire){ const d=genViableBody(); const r={name:d.name, species:bodyLabel(d), design:d, cfg:raceCfg(d), color, parent:'newcomer', isFoal:true}; r.line=newLine(r.cfg); r.genome=r.line.pop[0]; return r; }
+  let design=sire.design, cfg=sire.cfg, g;
+  if(type==='bloodline' && sec && !sec.trained && sec.genome.length===sire.genome.length && sec!==sire) g=campCross(cfg.layout,sire.genome,sec.genome);
+  else g=Float32Array.from(sire.genome);
+  if(type!=='bloodline'){ design=mutateBody(sire.design); design.name=sire.design.name; design.label=bodyLabel(sire.design); cfg=raceCfg(design); }
+  for(let i=0;i<g.length;i++) g[i]=clamp(g[i]+gauss()*0.04,-8,8);
+  const line={cfg, A:0, pop:Array.from({length:CAMP_POP},(_,k)=>{ const c=Float32Array.from(g); if(k) for(let i=0;i<c.length;i++) c[i]=clamp(c[i]+gauss()*0.06,-8,8); return c; }), sig:Array(CAMP_POP).fill(0.05), sim:null, best:0, champ:g};
+  const used=new Set(R.racers.map(r=>r.name.split(' ')[0]));
+  const name = type==='bloodline' ? (EPITHETS.find(e=>!used.has(e))||'Young')+' '+design.name : foalName(sire.name);
+  return {name, species:type==='bloodline'?'foal':bodyLabel(design), design, cfg, color, line, genome:g, isFoal:true,
+    parent: type==='bloodline' && sec && sec!==sire ? `by ${sire.name} × ${sec.name}` : `foal of ${sire.name}`};
+}
+/* Wild mutation: shake up a racer's whole training population. It might find something brilliant, or lose its way. */
+function wildMutate(r){ if(!r.line) return; r.line.pop=r.line.pop.map(g=>{ const c=Float32Array.from(g); for(let i=0;i<c.length;i++) if(Math.random()<0.25) c[i]=clamp(c[i]+gauss()*0.6,-8,8); return c; }); r.line.sig=r.line.sig.map(()=>0.08); r.genome=r.line.pop[0]; r.mutated=true; }
+function nextRace(){
+  const R=D.race; if(!R||!R.order) return;
+  const ranked=R.order.map(i=>R.racers[i]);
+  let out=null; for(let k=ranked.length-1;k>=0;k--) if(ranked[k]!==D.own){ out=ranked[k]; break; }
+  const rest=ranked.filter(r=>r!==out), win=rest[0], sec=rest[1];
+  const foal=makeFoal(win,sec,R.type,out.color); foal.opts=DERBY_OPTS; foal.gens=0; foal.rec={runs:0,w:0,p:0}; foal.trials=[]; foal.samples=[]; foal.h=0;
+  R.racers[R.racers.indexOf(out)]=foal;
+  for(const r of R.racers) if(r!==foal) r.mutated=false;
+  if(D.own && D.ownMut) wildMutate(D.own);
+  const q=[]; for(const r of R.racers){ if(r===foal) q.push({r,n:FOAL_GENS}); else if(r.line) q.push({r,n:BREAK_GENS+(r===D.own&&D.ownTrain?OWN_TRAIN:0)}); }
+  D.ownTrain=false; D.ownMut=false;
+  R.going=pickOne(GOINGS); R.task=bumpTask(R.going.A); R.L=null; R.tall=null; R.no=DB.raceNo; R.sno++; R.order=null;
+  for(const r of R.racers){ r.rcfg={...r.cfg,task:R.task}; r.sim=new Sim(r.rcfg,[r.genome],null,r.opts); r.body=r.sim.bodies[0]; r.finT=null; r.oW=0; r.oP=0; }
+  D.btw={q,i:0}; D.bets=[]; D.comm=[]; D.camX=0; renderComm();
+  say(`${out.name} retires after ${out.rec.runs} run${out.rec.runs===1?'':'s'}.`); say(`${foal.name} (${foal.parent}) joins the field.`);
+  setState('between'); renderCard(); renderSlip();
+}
+function betweenWork(){
+  const B=D.btw, t0=performance.now();
+  while(performance.now()-t0<24){
+    if(B.i>=B.q.length){ startOdds(); return; }
+    const it=B.q[B.i], ln=it.r.line; if(!ln.sim) lineSim(ln);
+    for(let k=0;k<40&&!ln.sim.done;k++) ln.sim.step();
+    if(ln.sim.done){ breedLine(ln); it.r.genome=ln.champ; it.r.gens=(it.r.gens||0)+1; it.n--; if(it.n<=0){ it.r.sim=new Sim(it.r.rcfg,[it.r.genome],null,it.r.opts); it.r.body=it.r.sim.bodies[0]; B.i++; } }
+  }
+  const it=B.q[Math.min(B.i,B.q.length-1)];
+  $('#d-odds-wait').hidden=false; $('#d-odds-wait').textContent=`Between races: ${it?it.r.name:'everyone'} is training (${Math.min(B.i+1,B.q.length)} of ${B.q.length}).`;
+}
+/* Your stable: own one racer, earn prize money, and pay to steer its evolution between races. */
+function ownPrice(r){ return Math.max(15,Math.round(15+85*(r.pWin||0.2))); }
+function renderOwn(){
+  const box=$('#d-own'); if(!box||!D.race) return; box.innerHTML='';
+  const R=D.race, st=D.state;
+  if(D.own && !R.racers.includes(D.own)) D.own=null;
+  $('#d-own-meta').textContent=D.own?`earned ${D.ownEarn}`:'';
+  const add=(html,btns)=>{ const it=document.createElement('div'); it.className='bet'; it.innerHTML=html; btns.forEach(([t,f,dis])=>{ const b=document.createElement('button'); b.className='btn small'; b.textContent=t; b.disabled=!!dis; b.onclick=f; it.appendChild(b); }); box.appendChild(it); return it; };
+  if(D.own){
+    const r=D.own;
+    add(`<span class="grow"><i class="isl-dot" style="background:${r.color}"></i><b></b></span><span class="meta">${r.rec.w}W ${r.rec.p}P · gen ${r.gens}</span>`,[]).querySelector('b').textContent=r.name;
+    const p=document.createElement('p'); p.className='note'; p.textContent=`Prize money: ${PURSE.join(' / ')} coins for 1st / 2nd / 3rd. Your racer never retires.`+(st==='done'?' Before the next race you can:':''); box.appendChild(p);
+    if(st==='done'){
+      const row=document.createElement('div'); row.className='own-act';
+      const mk=(label,on,cost,toggle)=>{ const b=document.createElement('button'); b.className='btn small'+(on?' primary':''); b.textContent=on?label+' · booked':label+` · ${cost} coins`;
+        b.disabled=!on&&DB.wallet<cost; b.onclick=()=>{ toggle(); renderOwn(); }; row.appendChild(b); };
+      mk(`Extra training (+${OWN_TRAIN} gens)`,D.ownTrain,TRAIN_COST,()=>{ if(D.ownTrain){ D.ownTrain=false; DB.wallet+=TRAIN_COST; } else { D.ownTrain=true; DB.wallet-=TRAIN_COST; } saveDerby(); updWallet(); });
+      mk('Wild mutation',D.ownMut,MUTATE_COST,()=>{ if(D.ownMut){ D.ownMut=false; DB.wallet+=MUTATE_COST; } else { D.ownMut=true; DB.wallet-=MUTATE_COST; } saveDerby(); updWallet(); });
+      const sell=document.createElement('button'); sell.className='btn small'; sell.textContent=`Sell · +${Math.round(D.ownPrice/2)}`; sell.onclick=()=>{ DB.wallet+=Math.round(D.ownPrice/2)+(D.ownTrain?TRAIN_COST:0)+(D.ownMut?MUTATE_COST:0); D.ownTrain=D.ownMut=false; D.own=null; saveDerby(); updWallet(); renderOwn(); renderCard(); }; row.appendChild(sell);
+      box.appendChild(row);
+    }
+  } else {
+    const p=document.createElement('p'); p.className='note'; p.textContent= (st==='betting'||st==='done') ? `Buy a racer to earn ${PURSE.join(' / ')} coins whenever it finishes 1st / 2nd / 3rd, and to steer its evolution between races. The price follows its chances.` : 'You can buy a racer once the odds are set.'; box.appendChild(p);
+    if(st==='betting'||st==='done') R.racers.forEach(r=>{ if(r.trained) return; const price=ownPrice(r);
+      add(`<span class="grow"><i class="isl-dot" style="background:${r.color}"></i><b></b></span>`,[[`Buy · ${price}`,()=>{ if(DB.wallet<price) return; DB.wallet-=price; D.own=r; D.ownPrice=price; D.ownEarn=0; D.ownTrain=D.ownMut=false; saveDerby(); updWallet(); renderOwn(); renderCard(); }, DB.wallet<price]]).querySelector('b').textContent=r.name; });
+  }
+}
+function renderDerby(){
+  const {ctx,W,H}=fitCanvas(dCv); ctx.fillStyle=COL.stage; ctx.fillRect(0,0,W,H);
+  const R=D.race;
+  if(!R||D.state==='setup'){ ctx.fillStyle=COL.muted; ctx.textAlign='center'; ctx.font='15px '+getComputedStyle(document.body).fontFamily;
+    ctx.fillText('Pick a race type and breed a field of new creatures.',W/2,H/2); return; }
+  const n=R.racers.length, top=76, laneH=(H-top-50)/n, L=R.L||10;
+  if(R.tall==null) R.tall=Math.max(...R.racers.map(r=>Math.max(...r.cfg.C.y)))+0.35;
+  const s=clamp(Math.min(laneH/2.6,(laneH-20)/R.tall),8,80);
+  let lead=0; for(const r of R.racers) if(!r.body.dead) lead=Math.max(lead,r.body.cx-r.body.sx);
+  const target=Math.max(lead-0.15*W/s, 0.3*W/s-0.5);
+  D.camX+=(target-D.camX)*(D.state==='racing'?0.12:0.25);
+  const nowR=performance.now(), dtR=Math.min(0.1,(nowR-(D.lastR||nowR))/1000); D.lastR=nowR;
+  const wl=D.camX-W/2/s-1, wr=D.camX+W/2/s+1, live=D.state==='racing'||D.state==='done';
+  const ranks=R.racers.map((r,i)=>i).sort((a,b)=>progress(R.racers[b])-progress(R.racers[a]));
+  const bestLine=Math.max(1e-6,...R.racers.map(r=>r.line?r.line.best:0));
+  R.racers.forEach((r,k)=>{
+    const ly=top+laneH*k, y0=ly+laneH-10, b=r.body, sx=b.sx;
+    const X=x=>W/2+(x-sx-D.camX)*s, Y=y=>y0-y*s;
+    ctx.save(); ctx.beginPath(); ctx.rect(0,ly,W,laneH); ctx.clip();
+    ctx.fillStyle=rgba(hexRgb(r.color),0.07); ctx.fillRect(0,ly,W,laneH);
+    const TH=R.task.H, gp=new Path2D(); gp.moveTo(-2,H+50);
+    for(let px=-2;px<=W+2;px+=4){ const wx=(px-W/2)/s+D.camX+sx; gp.lineTo(px,Y(TH(wx))); } gp.lineTo(W+2,H+50); gp.closePath();
+    ctx.fillStyle=COL.ground; ctx.fill(gp); ctx.strokeStyle=COL['ground-line']; ctx.lineWidth=1.5; ctx.beginPath();
+    for(let px=-2;px<=W+2;px+=4){ const wx=(px-W/2)/s+D.camX+sx, py=Y(TH(wx)); px<0?ctx.moveTo(px,py):ctx.lineTo(px,py); } ctx.stroke();
+    ctx.fillStyle=COL.muted; for(let m=Math.max(0,Math.ceil(wl/2)*2);m<=wr;m+=2){ const x=W/2+(m-D.camX)*s; ctx.fillRect(x-0.5,Y(TH(m+sx)),1,5); }
+    const xs=W/2+(0-D.camX)*s, sq=Math.max(4,s*0.12);
+    ctx.fillStyle=rgba(hexRgb(COL.ink),0.25); ctx.fillRect(xs-1,ly+4,2,Y(0)-ly-4);
+    if(R.L){ const xf=W/2+(L-D.camX)*s; for(let yy=Y(0)-sq,row=0;yy>ly;yy-=sq,row++) for(let c=0;c<2;c++){ ctx.fillStyle=(row+c)%2?COL.ink:COL.panel; ctx.fillRect(xf-sq+c*sq,yy,sq,sq); } }
+    if(!b.dead) drawCreature(ctx,b,X,Y,s,{slime:D.slime&&!['camp','odds','between'].includes(D.state),muscles:false,springs:false,dt:D.state==='racing'?dtR*D.speed:(D.state==='done'?dtR:0),task:R.task,W,wl:wl+sx,wr:wr+sx,color:r.color});
+    if(D.state==='camp' && r.line){ const w=Math.min(W*0.35,260), f=r.line.best/bestLine;
+      ctx.fillStyle=rgba(hexRgb(COL.ink),0.08); ctx.fillRect(W-w-14,ly+8,w,6); ctx.fillStyle=r.color; ctx.fillRect(W-w-14,ly+8,w*f,6);
+      ctx.fillStyle=COL.muted; ctx.font='10.5px '+MONO; ctx.textAlign='right'; ctx.fillText('best so far '+r.line.best.toFixed(1)+' m',W-14,ly+28); }
+    if(X(b.cx)<0 && !b.dead){ ctx.fillStyle=r.color; ctx.font='600 11px '+MONO; ctx.textAlign='left'; ctx.fillText('◀ '+(lead-(b.cx-sx)).toFixed(1)+' m back',8,Y(0)-8); }
+    ctx.restore();
+    const pos=ranks.indexOf(k)+1;
+    ctx.fillStyle=r.color; ctx.font='600 12px '+MONO; ctx.textAlign='left';
+    ctx.fillText((live?ordinal(pos)+'  ':'')+r.name+(r.finT!=null?'  '+r.finT.toFixed(2)+' s':'')+(r.oW&&!live?'  ×'+fmtOdds(r.oW):''),10,ly+15);
+    if(k>0){ ctx.fillStyle=COL.line; ctx.fillRect(0,ly,W,1); }
+  });
+  if(['camp','odds','countdown','between'].includes(D.state)){
+    const txt=D.state==='camp'?'Training camp':D.state==='between'?'Between races':D.state==='odds'?'Warming up…':(D.cd>1.6?'3':D.cd>0.8?'2':'1');
+    ctx.fillStyle=rgba(hexRgb(COL.ink),0.85); ctx.font='700 '+Math.round(Math.min(D.state==='countdown'?64:34,H*0.1))+'px '+getComputedStyle(document.documentElement).getPropertyValue('--f-display'); ctx.textAlign='center'; ctx.fillText(txt,W/2,top+(H-top)/2);
+    if(D.state==='camp'){ ctx.font='12px '+MONO; ctx.fillStyle=COL.muted; ctx.fillText(`generation ${R.gen+1} of ${CAMP_GENS}`,W/2,top+(H-top)/2+22); }
+  }
+  if(live){ ctx.fillStyle=COL.muted; ctx.font='12px '+MONO; ctx.textAlign='right'; ctx.fillText(D.t.toFixed(1)+' s',W-12,24); }
+}
+$$('#d-stake button').forEach(b=>b.onclick=()=>{ D.stake=+b.dataset.st; renderSlip(); });
+$$('#d-speed button').forEach(b=>b.onclick=()=>{ D.speed=+b.dataset.ds; $$('#d-speed button').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); });
+$$('#d-type button').forEach(b=>b.onclick=()=>{ DB.type=b.dataset.v; saveDerby(); renderSetup(); });
+$$('#d-src button').forEach(b=>b.onclick=()=>{ DB.source=b.dataset.v; saveDerby(); renderSetup(); });
+$('#d-breed').onclick=breedField; $('#d-go').onclick=startRace; $('#d-skip').onclick=skipRace;
+$('#d-next').onclick=()=>{ setState('setup'); renderSetup(); };
+$('#d-rematch').onclick=nextRace;
+$('#d-slime').onchange=e=>D.slime=e.target.checked;
+$('#d-loan').onclick=()=>{ DB.wallet+=50; DB.loans++; saveDerby(); updWallet(); renderSlip(); };
+$('#d-enter').onclick=()=>{ D.enterYou=!D.enterYou; renderSetup(); };
+
+/* ===================== PLAY: CHALLENGES ===================== */
+const LEVELS=[
+  {id:'c1', name:'First Steps', task:'running', target:25, gens:20, limits:{}, hint:'Any body will do. A preset is a fine start.'},
+  {id:'c2', name:'Two Muscles', task:'running', target:15, gens:25, limits:{muscles:2}, hint:'With only two muscles, every one has to count.'},
+  {id:'c3', name:'Spring Loaded', task:'jumping', target:2.2, gens:25, limits:{}, hint:'Springs store energy for a leap.'},
+  {id:'c4', name:'Featherweight', task:'running', target:17, gens:30, limits:{joints:5}, hint:'Five joints or fewer. Think inchworm, or a hopping wedge.'},
+  {id:'c5', name:'Hill Climber', task:'climbing', target:8, gens:30, limits:{}, hint:'Grip matters more than speed on the ramp.'},
+  {id:'c6', name:'Dodgeball', task:'obstacles', target:2, gens:30, limits:{}, hint:'Clear two rolling balls without being touched.'},
+  {id:'c7', name:'Heads Up', task:'running', target:40, gens:30, limits:{head:true}, hint:'Your creature needs a head, and knockouts are on.'},
+  {id:'c8', name:'Sharpshooter', task:'throwing', target:18, gens:30, limits:{}, hint:'Get the ball moving toward the bullseye, again and again.'},
+  {id:'c9', name:'Minimalist', task:'running', target:16, gens:30, limits:{bones:3,muscles:2}, hint:'Three bones, two muscles, as far as you can go.'},
+  {id:'c10', name:'Marathon', task:'rough', target:32, gens:40, limits:{}, hint:'Rolling hills for thirty-two metres.'}
+];
+const CHP=store.get('cel.chal')||{};
+const CH={active:null, run:null};
+let PV='derby';
+function goalText(l){ return ({running:`Run ${l.target} m in 12 s`, rough:`Cross ${l.target} m of hills in 12 s`, jumping:`Jump ${l.target} m high`, climbing:`Climb ${l.target} m up the ramp in 12 s`, obstacles:`Clear ${l.target} rolling balls`, throwing:`Score ${l.target} throwing points`})[l.task]; }
+function limitChips(l){ const c=[]; if(l.limits.joints) c.push(`≤ ${l.limits.joints} joints`); if(l.limits.bones) c.push(`≤ ${l.limits.bones} bones`); if(l.limits.muscles) c.push(`≤ ${l.limits.muscles} muscles`); if(l.limits.head) c.push('needs a head'); c.push(`${l.gens} generations`); return c; }
+function starStr(n){ return '★'.repeat(n)+'<span class="off">'+'★'.repeat(3-n)+'</span>'; }
+function chalErrors(d){ const l=CH.active.limits, e=[];
+  if(l.joints && d.joints.length>l.joints) e.push(`${d.joints.length} joints (max ${l.joints})`);
+  if(l.bones && d.bones.length>l.bones) e.push(`${d.bones.length} bones (max ${l.bones})`);
+  if(l.muscles && d.muscles.length>l.muscles) e.push(`${d.muscles.length} muscles (max ${l.muscles})`);
+  if(l.head && !(d.head>=0)) e.push('no head marked');
+  return e; }
+function setPlayView(v){ PV=v; $('#derby-view').hidden=v!=='derby'; $('#chal-view').hidden=v!=='chal';
+  $$('#play-pick button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.play===v)));
+  updWallet(); if(v==='chal') renderChallenges(); else { renderSetup(); showSecs(); } }
+$$('#play-pick button').forEach(b=>b.onclick=()=>setPlayView(b.dataset.play));
+function renderChallenges(){
+  const g=$('#chal-grid'); g.innerHTML='';
+  LEVELS.forEach((l,i)=>{ const unlocked=i===0||(CHP[LEVELS[i-1].id]||0)>0, st=CHP[l.id]||0;
+    const c=document.createElement('div'); c.className='chal'+(unlocked?'':' locked');
+    c.innerHTML=`<span class="num">Challenge ${i+1}</span><h3></h3><div class="goal"><b>${goalText(l)}</b></div><div class="chips">${limitChips(l).map(t=>`<span class="chip">${t}</span>`).join('')}</div><p class="note"></p><div class="stars" aria-label="${st} of 3 stars">${starStr(st)}</div><div class="row"></div>`;
+    c.querySelector('h3').textContent=l.name; c.querySelector('.note').textContent=l.hint;
+    const b=document.createElement('button'); b.className='btn'+(unlocked&&!st?' primary':''); b.textContent=!unlocked?'Locked':st?'Play again':'Start';
+    b.disabled=!unlocked; b.onclick=()=>startChallenge(i); c.querySelector('.row').appendChild(b);
+    if(!unlocked){ const n=document.createElement('span'); n.className='note'; n.textContent='Finish challenge '+i+' first'; c.querySelector('.row').appendChild(n); }
+    g.appendChild(c); });
+}
+function startChallenge(i){
+  const l=LEVELS[i]; CH.active=l; CH.idx=i; CH.run=null; $('#chal-result').hidden=true;
+  $('#b-task').value=l.task; $('#b-task-desc').textContent=TASKS[l.task].desc;
+  setMode('build'); updateEdPanel(); renderChalBanner();
+}
+function quitChallenge(){ CH.active=null; CH.run=null; $('#chal-result').hidden=true; renderChalBanner(); renderChalHud(); updateEdPanel(); }
+function renderChalBanner(){
+  const b=$('#b-chal'); if(!CH.active){ b.hidden=true; return; } const l=CH.active;
+  b.hidden=false; b.innerHTML=`<h2>Challenge ${CH.idx+1} · <span></span></h2><div class="goal"><b>${goalText(l)}</b> within ${l.gens} generations</div><div class="chips">${limitChips(l).map(t=>`<span class="chip">${t}</span>`).join('')}</div><p class="note"></p><div class="row"><button class="btn small" id="b-chal-quit">Quit challenge</button></div>`;
+  b.querySelector('h2 span').textContent=l.name; b.querySelector('.note').textContent=l.hint+' Design it here, then press Start challenge.';
+  $('#b-chal-quit').onclick=quitChallenge;
+}
+function renderChalHud(){
+  const h=$('#e-chal'); if(!CH.active||!CH.run){ h.hidden=true; return; } const l=CH.active, r=CH.run, used=Evo.history.length;
+  h.hidden=false; h.innerHTML=`<b>Challenge ${CH.idx+1} · <span></span></b><span class="goal" style="font-size:12.5px">${goalText(l)}</span><div class="bar"><i style="width:${clamp(r.best/l.target*100,0,100).toFixed(0)}%"></i></div><div class="meta"><span>best ${Math.max(0,r.best).toFixed(2)} of ${l.target}</span><span>gen ${used} of ${l.gens}</span></div><button id="e-chal-quit">Quit challenge</button>`;
+  h.querySelector('b span').textContent=l.name; $('#e-chal-quit').onclick=quitChallenge;
+}
+function chalOnGeneration(fresh){
+  if(!CH.active) return;
+  if(fresh){ if(Evo.settings.task!==CH.active.task || +Evo.settings.time!==12 || chalErrors(Evo.cfg.design).length){ quitChallenge(); return; } CH.run={best:-Infinity,status:'running'}; renderChalHud(); return; }
+  const r=CH.run; if(!r||r.status!=='running') return;
+  const l=CH.active, h=Evo.history[Evo.history.length-1], used=Evo.history.length;
+  r.best=Math.max(r.best,h.maxRaw??h.raw);
+  if(r.best>=l.target){ r.status='won'; const stars=used<=Math.ceil(l.gens*0.3)?3:used<=Math.ceil(l.gens*0.6)?2:1;
+    CHP[l.id]=Math.max(CHP[l.id]||0,stars); store.set('cel.chal',CHP); chalResult(true,stars,used); }
+  else if(used>=l.gens){ r.status='lost'; chalResult(false,0,used); }
+  renderChalHud();
+}
+function chalResult(won,stars,used){
+  const l=CH.active, box=$('#chal-result'), next=CH.idx+1<LEVELS.length?CH.idx+1:-1; setPaused(true);
+  box.hidden=false;
+  box.innerHTML=`<div class="card" role="dialog" aria-labelledby="chal-res-h"><h3 id="chal-res-h">${won?'Challenge complete':'Out of generations'}</h3>${won?`<div class="stars">${starStr(stars)}</div>`:''}<p class="note"></p><div class="row" style="justify-content:center"></div></div>`;
+  box.querySelector('.note').textContent= won ? `${l.name}: ${goalText(l).toLowerCase()} done in generation ${used} of ${l.gens}. ${stars<3?'Finish within '+Math.ceil(l.gens*(stars===2?0.3:0.6))+' generations for another star.':'A perfect run.'}`
+    : `${l.name}: the best got ${Math.max(0,CH.run.best).toFixed(2)} of ${l.target}. Try a different body, or more muscles where the limits allow.`;
+  const row=box.querySelector('.row'), add=(t,f,pri)=>{ const b=document.createElement('button'); b.className='btn'+(pri?' primary':''); b.textContent=t; b.onclick=f; row.appendChild(b); };
+  if(won && next>=0) add('Next challenge',()=>startChallenge(next),true);
+  if(!won) add('Try again',()=>startChallenge(CH.idx),true);
+  add('All challenges',()=>{ quitChallenge(); setMode('play'); setPlayView('chal'); });
+  if(won) add('Keep evolving',()=>{ box.hidden=true; CH.active=null; CH.run=null; renderChalHud(); setPaused(false); });
+}
+
+/* ===================== MAIN LOOP ===================== */
+let lastT=performance.now(), acc=0;
+function stepEvo(){ Evo.sim.step(); if(Evo.sim.done) Evo.endGeneration(); }
+function stepReplay(){ const R=V.replay; if(R.sim.done){ if(++R.wait>75){ R.sim=new Sim(Evo.cfg,R.race?R.genomes.map(g=>Float32Array.from(g)):[R.genome],R.jit); R.wait=0; R.camY=null; V.camX=0; } } else R.sim.step(); }
+function loop(now){
+  const dtR=Math.min(0.1,(now-lastT)/1000); lastT=now;
+  if(mode==='evolve' && Evo.sim){
+    if(!V.paused){
+      if(V.speed==='max' && !V.replay){ const t0=performance.now(); do{ for(let i=0;i<4;i++) stepEvo(); } while(performance.now()-t0<12); acc=0; }
+      else { const sp=V.speed==='max'?20:V.speed; acc+=dtR*sp; let n=0; while(acc>=DT && n<600){ acc-=DT; V.replay?stepReplay():stepEvo(); n++; } }
+    }
+    if(V.replay&&V.replay.race) renderRace(); else renderSim();
+    if(V.frame%4===0){ updateHud(); drawBrain(); }
+  } else if(mode==='build' && ED.dirty) drawEditor();
+  else if(mode==='play' && PV==='derby'){ derbyTick(dtR); renderDerby(); }
+  V.frame++;
+  requestAnimationFrame(loop);
+}
+
+/* ===================== BOOT ===================== */
+fillTaskSelects(); renderPresets(); setTool('bone'); setSpringK(1); updWallet();
+readColors();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',readColors);
+new MutationObserver(readColors).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+new ResizeObserver(()=>{ ED.dirty=true; drawChart(); brainSized=false; }).observe(document.body);
+(function boot(){
+  let ok=false; const saved=store.get('cel.run');
+  if(saved){ try{ loadRun(saved); ok=true; }catch(e){ store.del('cel.run'); } }
+  if(!ok) Evo.start(clone(PRESETS[0]), DEFAULTS);
+  ED.d=clone(Evo.cfg.design); updateEdPanel();
+  writeForm(Evo.settings);
+  const vw=store.get('cel.view')||{}; ['slime','muscles','springs'].forEach(k=>{ V[k]=vw[k]!==false; $('#v-'+k).checked=V[k]; });
+  const zs=store.get('cel.zoom'); setZoom(typeof zs==='number'?zs:1);
+  const sp=store.get('cel.speed'); setSpeed(sp==='max'||[1,2,5,20].includes(sp)?sp:1); setPaused(false);
+  requestAnimationFrame(loop);
+})();
+</script>
+
+</body></html>

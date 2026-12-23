@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Writhe — Undercroft</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nosifer&family=Chakra+Petch:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a specimen's evolution log; clinical readouts around something wet and wrong
+   IDEA: a petri dish seen from above, the creature mutating under the lens
+   PICTURE: the live top-down game is the whole screen; menus are lab cards over it
+   COLOUR and TYPE: blood-black #070304, flesh #c2273a, bile #d9f27a, bone #efe2c8; Nosifer logo, Chakra Petch everywhere else
+   LAYOUT: XP strip top, clock centre, build icons top-left, lunge + joystick in thumb zones */
+:root{color-scheme:dark;--bg:#070304;--ink:#f1e6e2;--flesh:#c2273a;--bile:#d9f27a;--bone:#efe2c8;--dim:#a08c89;--panel:rgba(18,7,9,.92);--line:rgba(194,39,58,.35);
+ --st:max(10px,env(safe-area-inset-top));--sb:max(12px,env(safe-area-inset-bottom));--sl:max(12px,env(safe-area-inset-left));--sr:max(12px,env(safe-area-inset-right))}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 'Chakra Petch',system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hide{display:none!important}
+button{font:600 16px 'Chakra Petch',sans-serif;color:var(--ink);background:rgba(194,39,58,.22);border:1px solid var(--line);border-radius:6px;padding:10px 18px;min-height:44px;cursor:pointer;touch-action:manipulation}
+button:hover{background:rgba(194,39,58,.4)}button:focus-visible{outline:2px solid var(--bile);outline-offset:2px}
+button.main{background:var(--flesh);border-color:var(--flesh);color:#fff;font-size:18px;padding:12px 30px}
+button.main:hover{background:#d9324a}
+button:disabled{opacity:.4;cursor:default}
+svg.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none}
+#xp{position:absolute;left:0;right:0;top:0;height:calc(var(--st) + 8px);background:rgba(0,0,0,.55)}
+#xp i{position:absolute;left:0;bottom:0;height:8px;width:0;background:linear-gradient(90deg,#8a1424,var(--flesh),#ff7a8a);box-shadow:0 0 12px rgba(255,60,80,.6);transition:width .12s}
+#lvl{position:absolute;right:var(--sr);top:calc(var(--st) + 12px);font-weight:700;font-size:15px;color:var(--bone)}
+#clock{position:absolute;left:50%;top:calc(var(--st) + 10px);transform:translateX(-50%);text-align:center;line-height:1.1}
+#clock b{font-size:24px;font-weight:700;letter-spacing:.03em;font-variant-numeric:tabular-nums}
+#clock span{display:block;color:var(--dim);font-size:13px}
+#hp{position:absolute;left:var(--sl);top:calc(var(--st) + 14px);display:flex;align-items:center;gap:8px;width:min(300px,34vw)}
+#hp .bar{position:relative;flex:1;height:14px;background:rgba(0,0,0,.65);border:1px solid rgba(255,120,130,.45);border-radius:7px;overflow:hidden}
+#hp i,#hp u{position:absolute;left:0;top:0;bottom:0;width:100%;transition:width .12s}
+#hp u{background:rgba(255,240,230,.55);transition:width .6s .25s}
+#hp i{background:linear-gradient(180deg,#ff6a7a,#c2273a 60%,#8a1424);z-index:1}
+#hp span{font-weight:700;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:0 1px 3px #000}
+#hp.low .bar{border-color:#ff3a3a;animation:lowhp .6s infinite alternate}#hp.low span{color:#ff8a7a}
+@keyframes lowhp{to{box-shadow:0 0 14px rgba(255,40,40,.8)}}
+#build{position:absolute;left:var(--sl);top:calc(var(--st) + 40px);display:flex;flex-direction:column;gap:5px}
+#build .row{display:flex;gap:4px;flex-wrap:wrap;max-width:220px}
+.bi{position:relative;width:30px;height:30px;border-radius:6px;display:grid;place-items:center;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.12)}
+.bi svg{width:18px;height:18px}.bi.evo{border-color:#ffd24a;box-shadow:0 0 8px rgba(255,210,74,.5)}
+.bi b{position:absolute;right:-3px;bottom:-4px;font-size:11px;background:#000;border-radius:4px;padding:0 3px;line-height:14px}
+#boss{position:absolute;left:50%;top:calc(var(--st) + 62px);transform:translateX(-50%);width:min(520px,70vw);text-align:center}
+#boss span{font:400 15px Nosifer,serif;color:#ff6a7a;text-shadow:0 0 10px #000}
+#boss div{height:9px;background:rgba(0,0,0,.6);border:1px solid rgba(255,80,100,.5);border-radius:5px;overflow:hidden;margin-top:4px}
+#boss i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#7a0a18,#ff3a52)}
+#pauseBtn{pointer-events:auto;position:absolute;right:var(--sr);top:calc(var(--st) + 38px);width:44px;height:44px;padding:0;background:rgba(0,0,0,.55)}
+#dashBtn{display:none;pointer-events:auto;position:absolute;right:calc(var(--sr) + 10px);bottom:calc(var(--sb) + 10px);width:104px;height:104px;border-radius:50%;padding:0;font-size:16px;background:rgba(217,242,122,.13);border:2px solid var(--bile);color:var(--bile);touch-action:none}
+#dashBtn.on{background:rgba(217,242,122,.45);color:#111}
+#dashBtn.cool{opacity:.45}
+.touch #dashBtn{display:block}
+#hurlBtn{display:none;pointer-events:auto;position:absolute;right:calc(var(--sr) + 122px);bottom:calc(var(--sb) + 64px);width:76px;height:76px;border-radius:50%;padding:0;font-size:14px;background:rgba(194,39,58,.25);border:2px solid #ff6a7a;color:#ffd0d6;touch-action:none}
+#hurlBtn.cool{opacity:.4}#hurlBtn.hold{background:rgba(255,106,122,.6);color:#fff}
+.touch #hurlBtn{display:block}
+#hint{position:absolute;left:50%;bottom:calc(var(--sb) + 40px);transform:translateX(-50%);max-width:min(560px,80vw);text-align:center;font-size:15px;line-height:1.35;color:var(--bone);background:rgba(10,3,5,.8);border:1px solid var(--line);border-radius:8px;padding:8px 14px;opacity:0;transition:opacity .4s}
+.touch #hint{bottom:calc(var(--sb) + 150px);font-size:14px}
+#boss:not(.hide)~#combo{top:calc(var(--st) + 106px)}
+#combo{position:absolute;left:50%;top:calc(var(--st) + 58px);transform:translateX(-50%);font-weight:700;color:var(--bile);font-size:15px;opacity:0;transition:opacity .3s;text-shadow:0 0 8px #000;white-space:nowrap}
+#stick{display:none;position:absolute;width:124px;height:124px;margin:-62px 0 0 -62px;border-radius:50%;border:2px solid rgba(241,230,226,.22);background:rgba(241,230,226,.05);opacity:.4}
+#stick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:rgba(194,39,58,.7)}
+.touch #stick{display:block}#stick.on{opacity:1}
+#keys{position:absolute;right:var(--sr);bottom:var(--sb);color:var(--dim);font-size:13px;text-align:right;line-height:1.4}
+.touch #keys{display:none}
+#toast{position:fixed;left:50%;top:26%;transform:translateX(-50%);font:400 clamp(18px,3.4vw,30px) Nosifer,serif;color:var(--bile);text-shadow:0 0 18px #000,0 0 4px #000;opacity:0;transition:opacity .35s;pointer-events:none;text-align:center;white-space:nowrap}
+#hurt{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 40%,rgba(170,0,20,.75));opacity:0}
+
+/* screens */
+.screen{position:fixed;inset:0;display:grid;place-items:center;padding:calc(var(--st) + 10px) var(--sr) calc(var(--sb) + 10px) var(--sl);background:radial-gradient(ellipse at 50% 40%,rgba(50,4,10,.72),rgba(4,1,2,.94));overflow:auto;z-index:5;touch-action:pan-y}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:clamp(16px,3vw,28px);width:min(760px,100%);max-height:100%;overflow:auto}
+.screen h1{font:400 clamp(44px,9vw,84px)/1 Nosifer,serif;color:var(--flesh);margin:0;text-shadow:0 0 40px rgba(194,39,58,.5)}
+.screen h2{font:400 clamp(24px,4.5vw,36px)/1.1 Nosifer,serif;color:var(--flesh);margin:0 0 6px}
+.screen h3{font-size:17px;margin:18px 0 8px;color:var(--bone)}
+.sub{color:var(--dim);margin:6px 0 16px}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.dna{color:var(--bile);font-weight:700}
+.strains{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:14px}
+.strain{text-align:left;padding:12px 14px;border-radius:8px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.1);display:flex;flex-direction:column;gap:4px;font-weight:400;font-size:14px}
+.strain b{font-size:17px}.strain.sel{border-color:var(--flesh);background:rgba(194,39,58,.22);box-shadow:inset 0 0 0 1px var(--flesh)}
+.strain small{color:var(--dim)}.strain .lock{color:var(--bile)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:12px}
+.up{text-align:left;padding:14px;border-radius:9px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.14);display:flex;flex-direction:column;gap:6px;font-weight:400;font-size:14px;min-height:160px;animation:rise .35s backwards}
+.up:nth-child(2){animation-delay:.06s}.up:nth-child(3){animation-delay:.12s}.up:nth-child(4){animation-delay:.18s}
+@keyframes rise{from{opacity:0;transform:translateY(14px) scale(.97)}}
+.up .hd{display:flex;align-items:center;gap:10px}.up .hd b{font-size:17px;line-height:1.15}
+.up .tag{font-size:12px;color:var(--dim)}.up p{margin:0;color:#e5d6d2}
+.up .ev{font-size:12px;color:#ffd24a}
+.pips{display:flex;gap:3px;margin-top:auto}.pips i{width:16px;height:5px;border-radius:2px;background:rgba(255,255,255,.15)}.pips i.on{background:currentColor}
+.up.banish{border-color:#ff6a3a;border-style:dashed}
+.icon{width:38px;height:38px;border-radius:8px;display:grid;place-items:center;background:rgba(0,0,0,.45);border:1px solid currentColor;flex:none}
+.reward{display:flex;gap:12px;align-items:center;padding:10px;border-radius:8px;background:rgba(255,255,255,.04);margin-top:8px;animation:rise .4s backwards}
+.reward.gold{border:1px solid #ffd24a;background:rgba(255,210,74,.1)}
+.cystorb{width:120px;height:120px;margin:10px auto;border-radius:50%;background:radial-gradient(circle at 40% 35%,#ffe39a,#e0485c 45%,#3a0610 75%);box-shadow:0 0 50px rgba(255,90,110,.6);animation:throb .5s infinite alternate}
+@keyframes throb{to{transform:scale(1.08) rotate(6deg);filter:brightness(1.3)}}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;text-align:left;border-bottom:1px solid rgba(255,255,255,.08)}td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dbar{height:6px;border-radius:3px;background:var(--flesh);min-width:2px}
+.list{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+.li{display:flex;gap:10px;align-items:flex-start;padding:9px;border-radius:7px;background:rgba(255,255,255,.035);font-size:13px}.li b{font-size:14px;display:block}.li span{color:var(--dim)}
+.shop .li{align-items:center}.shop .li button{margin-left:auto;padding:6px 12px;min-height:40px;font-size:14px;white-space:nowrap}
+.set{display:grid;gap:12px;margin-top:8px}.set label{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;padding:0 4px;border-bottom:1px solid rgba(255,255,255,.06)}
+.set input[type=checkbox]{width:24px;height:24px;accent-color:var(--flesh)}.set input[type=range]{width:50%;accent-color:var(--flesh)}
+.kbd{display:inline-block;border:1px solid rgba(255,255,255,.25);border-radius:4px;padding:0 6px;font-size:12px;margin:0 2px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:10px 0}
+.stats div{background:rgba(255,255,255,.04);border-radius:7px;padding:8px 10px}.stats span{display:block;color:var(--dim);font-size:12px}.stats b{font-size:20px}
+@media(max-height:500px){.screen h1{font-size:34px}.card{padding:14px 18px}#sMenu .sub:first-of-type{font-size:13px;margin:4px 0 8px;line-height:1.35}
+ .strains{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:8px;gap:8px}.strain{padding:8px 10px;font-size:12px;gap:2px}.strain b{font-size:15px}.strain small{display:none}.btns{margin-top:10px}.screen h2{font-size:22px}.up{min-height:0;padding:10px}.cards{grid-template-columns:repeat(3,minmax(0,1fr))}.up p{font-size:13px}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hurt"></div>
+<div id="hud" class="hide">
+  <div id="xp"><i></i></div>
+  <div id="lvl">Lv 1</div>
+  <div id="clock"><b>00:00</b><span id="kills">0 kills</span></div>
+  <div id="hp"><div class="bar"><i></i><u></u></div><span></span></div>
+  <div id="build"><div class="row" id="bo"></div><div class="row" id="bt"></div></div>
+  <div id="boss" class="hide"><span id="bossName"></span><div><i></i></div></div>
+  <button id="pauseBtn" aria-label="Pause"><svg class="ic" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+  <div id="stick"><i></i></div>
+  <button id="dashBtn">Lunge</button>
+  <button id="hurlBtn">Hurl</button>
+  <div id="hint"></div>
+  <div id="combo"></div>
+  <div id="keys"><span class="kbd">WASD</span> crawl · <span class="kbd">Space</span> coil &amp; lunge · <span class="kbd">E</span> / right-click hurl · <span class="kbd">Esc</span> pause</div>
+</div>
+<div id="toast"></div>
+
+<section id="sMenu" class="screen"><div class="card">
+  <h1>WRITHE</h1>
+  <p class="sub">Escape from containment into the Undercroft, a sealed ecosystem of failed specimens. Crawl by gripping the ground, eat whatever comes near, and mutate. Survive ten minutes to reach the surface.</p>
+  <div>Genome bank: <span class="dna" id="dnaM">0</span> DNA</div>
+  <div class="strains" id="strains"></div>
+  <div class="btns"><button class="main" id="bPlay">Wake</button><button id="bShop">Genome</button><button id="bCodex">Codex</button><button id="bSet">Settings</button></div>
+  <p class="sub" id="best" style="margin-bottom:0"></p>
+  <p class="sub" id="saveSt" style="margin:4px 0 0;font-size:13px"></p>
+</div></section>
+
+<section id="sLevel" class="screen hide"><div class="card" style="width:min(900px,100%)">
+  <h2>Mutation</h2><p class="sub" id="lvSub">Your biomass reorganises. Choose a mutation.</p>
+  <div class="cards" id="cards"></div>
+  <div class="btns"><button id="bReroll">Reroll</button><button id="bBanish">Banish</button><button id="bSkip">Skip (+heal)</button></div>
+</div></section>
+
+<section id="sCyst" class="screen hide"><div class="card" style="width:min(520px,100%);text-align:center">
+  <h2 id="cyT">Gestation cyst</h2>
+  <div class="cystorb" id="cyOrb"></div>
+  <div id="cyR" style="text-align:left"></div>
+  <div class="btns" style="justify-content:center"><button class="main" id="bAbsorb">Absorb</button></div>
+</div></section>
+
+<section id="sPause" class="screen hide"><div class="card">
+  <h2>Dormant</h2>
+  <div id="pBuild"></div>
+  <div class="btns"><button class="main" id="bResume">Resume</button><button id="bPSet">Settings</button><button id="bQuit">Give up</button></div>
+</div></section>
+
+<section id="sOver" class="screen hide"><div class="card">
+  <h2 id="oT">Dissipated</h2><p class="sub" id="oSub"></p>
+  <div class="stats" id="oStats"></div>
+  <h3>Damage by organ</h3><table id="oDmg"></table>
+  <div class="btns"><button class="main" id="bAgain">Again</button><button id="bEndless" class="hide">Keep feeding (endless)</button><button id="bMenu">Menu</button></div>
+</div></section>
+
+<section id="sShop" class="screen hide"><div class="card shop">
+  <h2>Genome</h2><p class="sub">Spend DNA from past lives on permanent adaptations. Bank: <span class="dna" id="dnaS">0</span></p>
+  <div class="list" id="shopL"></div>
+  <div class="btns"><button class="main" data-back>Back</button></div>
+</div></section>
+
+<section id="sCodex" class="screen hide"><div class="card" id="codex"></div></section>
+
+<section id="sSet" class="screen hide"><div class="card" style="width:min(520px,100%)">
+  <h2>Settings</h2>
+  <div class="set">
+    <label>Volume <input type="range" id="oVol" min="0" max="1" step=".05"></label>
+    <label>Screen shake <input type="checkbox" id="oShake"></label>
+    <label>Damage numbers <input type="checkbox" id="oNums"></label>
+    <label>Show tendril forces <input type="checkbox" id="oForces"></label>
+    <label>High quality <input type="checkbox" id="oHi"></label>
+  </div>
+  <div class="btns"><button class="main" data-back>Back</button><button id="bWipe">Erase progress</button></div>
+</div></section>
+
+<script src="js/engine.js"></script>
+<script src="js/data.js"></script>
+<script src="js/creature.js"></script>
+<script src="js/enemies.js"></script>
+<script src="js/organs.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

@@ -1,28 +1,69 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>iseamonkey: games and toys</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Games and instruments by iseamonkey that run in your browser. Nothing to install.">
-<meta property="og:title" content="iseamonkey: games and toys"><meta property="og:description" content="Games and instruments that run in your browser. Nothing to install."><meta property="og:type" content="website"><meta property="og:image" content="https://iseamonkey.github.io/covers/perihelion.jpg">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Jost:wght@400&family=Josefin+Sans:wght@300;600&display=swap">
+<meta name="description" content="Games, toys and animations by iseamonkey. They run in your browser, with nothing to install.">
+<meta property="og:title" content="iseamonkey: games and toys"><meta property="og:description" content="They run in your browser, with nothing to install."><meta property="og:type" content="website"><meta property="og:image" content="https://iseamonkey.github.io/covers/perihelion.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23ffb04a'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23140a0b'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;700&display=swap">
 <style>
-:root{color-scheme:dark}*{box-sizing:border-box;margin:0;min-width:0}
-body{min-height:100vh;min-height:100dvh;display:grid;grid-template-rows:auto 1fr;background:#0a0b0f;color:#fff;font:400 18px/1.45 Inter,system-ui,sans-serif}
-header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;padding:20px clamp(20px,4vw,56px)}h1{font-size:26px;font-weight:700;letter-spacing:-.02em}header p{color:#b9bcc8}
-/* One panel per game. To add a game, copy an <a> block, give it a cover in covers/, and set its colours. */
-main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));grid-auto-rows:minmax(480px,1fr)}
-a{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;padding:clamp(24px,4vw,56px);color:var(--ink);background:var(--bg);text-decoration:none}
-a img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:var(--at,center);transition:transform .9s cubic-bezier(.2,.7,.2,1)}a:hover img,a:focus-visible img{transform:scale(1.045)}
-a::after{content:"";position:absolute;inset:30% 0 0;background:linear-gradient(transparent,var(--bg) 82%)}a>:not(img){position:relative;z-index:1}
-h2{font-size:clamp(44px,5.4vw,84px);line-height:1;letter-spacing:-.03em}a p{max-width:27em;margin:12px 0 22px;text-wrap:pretty}
-b{padding:13px 28px;border-radius:99px;background:var(--btn);color:var(--on);font-weight:600}a:focus-visible{outline:4px solid var(--btn);outline-offset:-8px}
-.ph{--bg:#140a0b;--ink:#f7ecd6;--btn:#ffb04a;--on:#2a1204;font-family:Jost,Inter,sans-serif}.ph h2{font-family:"Josefin Sans",Jost,sans-serif;font-weight:300}.ph b{font-family:"Josefin Sans",Jost,sans-serif;padding:16px 30px 11px}
-.td{--bg:#4a0f22;--ink:#ffe9e1;--btn:#ffe9e1;--on:#4a0f22}.td h2{font-weight:700}.td img{height:70%;object-fit:contain;object-position:center 60%}.td::after{inset:58% 0 0}
-@media(max-width:960px){.td img{height:calc(100% - 250px);top:16px}.td::after{display:none}.ph img{height:78%;object-position:62% 40%}main{grid-auto-rows:minmax(560px,1fr)}}
-@media(max-width:480px){.td img{height:calc(100% - 290px)}.ph img{height:72%}h2{font-size:48px}}
-@media(prefers-reduced-motion:reduce){a img{transition:none}}
+:root{color-scheme:dark}*{box-sizing:border-box;margin:0;min-width:0}html{scroll-behavior:smooth}
+body{background:#101114;color:#fff;font:400 17px/1.4 Outfit,system-ui,sans-serif}
+a{color:inherit;text-decoration:none}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:4px 28px;padding:16px clamp(18px,3vw,44px)}h1{font-size:28px;font-weight:700;letter-spacing:-.03em;margin-right:auto}nav{display:flex;flex-wrap:wrap;gap:0 22px}nav a{padding:10px 0;color:#c9cbd4}nav a:hover{color:#fff}
+h2{font-size:clamp(34px,4.6vw,60px);font-weight:700;letter-spacing:-.035em;line-height:1;padding:clamp(48px,6vw,84px) clamp(18px,3vw,44px) 22px}
+.g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+
+.t{display:flex;flex-direction:column;background:var(--c);transition:filter .25s}.p{display:block;overflow:hidden;aspect-ratio:16/10;flex:none}.p img{width:100%;height:100%;display:block;object-fit:cover;transition:transform .7s cubic-bezier(.2,.7,.2,1)}
+.t:hover img,.t:focus-visible img{transform:scale(1.05)}.t:hover{filter:brightness(1.12)}.t:focus-visible{outline:4px solid #fff;outline-offset:-4px;z-index:1}
+.x{display:block;padding:16px clamp(16px,1.6vw,26px) 28px}.x b{display:block;font-size:25px;font-weight:700;letter-spacing:-.02em;line-height:1.1;margin-bottom:6px}.x>span{display:block;text-wrap:pretty}
+.hero{position:relative;height:min(74vh,720px);min-height:440px;justify-content:flex-end}.hero .p{position:absolute;inset:0;aspect-ratio:auto}.hero .p img{object-position:50% 42%}.hero::after{content:"";position:absolute;inset:35% 0 0;background:linear-gradient(transparent,var(--c))}
+.hero .x{position:relative;z-index:1;padding:0 clamp(18px,3vw,44px) clamp(28px,4vw,48px);max-width:760px}.hero .x b{font-size:clamp(58px,9vw,128px);letter-spacing:-.045em;line-height:.95;margin-bottom:12px}.hero .x>span{font-size:clamp(18px,1.7vw,23px)}.hero .x::after{content:"Play";display:inline-block;margin-top:20px;padding:12px 34px;border-radius:99px;background:#ffb04a;color:#2a1204;font-weight:700;font-size:19px}
+.g-toys{grid-template-columns:repeat(3,minmax(0,1fr))}footer{padding:44px clamp(18px,3vw,44px);color:#b4b7c2}
+@media(max-width:1100px){.g{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:1100px) and (min-width:761px){.g-animations{grid-template-columns:repeat(2,minmax(0,1fr))}.g-games .w1{grid-column:span 3}.g-games .w2{grid-column:span 2}.g-games .w1 .p,.g-games .w2 .p{aspect-ratio:auto;height:min(38vw,380px)}}
+.w1 .p img{object-position:50% 10%}@media(max-width:760px){.g,.g-toys{grid-template-columns:repeat(2,minmax(0,1fr))}.x{padding:12px 14px 22px}.x b{font-size:20px}.x>span{font-size:15px}.o1{grid-column:span 2}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style></head><body>
-<header><h1>iseamonkey</h1><p>Games and instruments that run in your browser</p></header>
+<header><h1>iseamonkey</h1><nav><a href="#games">Games</a><a href="#toys">Toys and studios</a><a href="#animations">Animations</a></nav></header>
 <main>
-<a class="ph" href="/perihelion/"><img src="covers/perihelion.jpg" alt="A star collapsed into a black hole, bending the light of a rose-coloured stone floor"><h2>Perihelion</h2><p>You are the last small star. Pull wreckage into orbit, throw it, or collapse into a black hole. A physics roguelike.</p><b>Play</b></a>
-<a class="td" href="/Tactful-Digits-/"><img src="covers/tactful-digits.jpg" alt="A yellow drum, a coral string block, a teal flower and a violet drop"><h2>Tactful Digits</h2><p>A music studio you play with your hands. Made for iPad, and works on a computer too.</p><b>Open the studio</b></a>
-</main></body></html>
+<a class="t hero" href="/perihelion/" style="--c:#2a1210"><span class="p"><img src="covers/perihelion.jpg" alt="" loading="eager"></span><span class="x"><b>Perihelion</b><span>You are the last small star. Pull wreckage into orbit, throw it, or collapse into a black hole.</span></span></a>
+<h2 id="games">Games</h2>
+<div class="g g-games">
+<a class="t " href="/writhe/" style="--c:#1f2414"><span class="p"><img src="covers/writhe.jpg" alt="" loading="lazy"></span><span class="x"><b>Writhe</b><span>A knot of worms that lashes, seizes and hurls its way through five worlds.</span></span></a>
+<a class="t " href="/leadlight/" style="--c:#1a1026"><span class="p"><img src="covers/leadlight.jpg" alt="" loading="lazy"></span><span class="x"><b>Leadlight</b><span>Turn-based physics in a cathedral of living stained glass. Fling a slug and break the beasts.</span></span></a>
+<a class="t " href="/ball-and-chain/" style="--c:#b8450a"><span class="p"><img src="covers/ball-and-chain.jpg" alt="" loading="lazy"></span><span class="x"><b>Ball &amp; Chain</b><span>Two convicts, one real chain. Plant one, swing the other through the guards.</span></span></a>
+<a class="t " href="/drollery/" style="--c:#1c3a86"><span class="p"><img src="covers/drollery.jpg" alt="" loading="lazy"></span><span class="x"><b>Drollery</b><span>You are a doodle in the margin of a manuscript. Kill the other doodles and wear what’s left.</span></span></a>
+<a class="t " href="/prize-pit/" style="--c:#38162f"><span class="p"><img src="covers/prize-pit.jpg" alt="" loading="lazy"></span><span class="x"><b>Prize Pit</b><span>Pinball to earn the tickets, a claw machine to spend them.</span></span></a>
+<a class="t " href="/lumpkin/" style="--c:#8f5522"><span class="p"><img src="covers/lumpkin.jpg" alt="" loading="lazy"></span><span class="x"><b>Lumpkin</b><span>Roll up crumbs, then cats, then cars, then the world.</span></span></a>
+<a class="t " href="/torrentaire/" style="--c:#0f2a2c"><span class="p"><img src="covers/torrentaire.jpg" alt="" loading="lazy"></span><span class="x"><b>Torrentaire</b><span>Build a waterworks where every drop that touches your machinery scores.</span></span></a>
+<a class="t " href="/deepdelve/" style="--c:#33220f"><span class="p"><img src="covers/deepdelve.jpg" alt="" loading="lazy"></span><span class="x"><b>Deepdelve</b><span>Mine, loot and chain combos 580 metres down to the thing at the bottom.</span></span></a>
+<a class="t " href="/tumbler/" style="--c:#bb3019"><span class="p"><img src="covers/tumbler.jpg" alt="" loading="lazy"></span><span class="x"><b>Tumbler</b><span>A round puzzle box you turn with one thumb. You don’t move the marble. You move everything else.</span></span></a>
+<a class="t " href="/spindrop/" style="--c:#141a4a"><span class="p"><img src="covers/spindrop.jpg" alt="" loading="lazy"></span><span class="x"><b>Spindrop</b><span>A one-tap arcade game on a clock dial.</span></span></a>
+<a class="t " href="/lodestone/" style="--c:#7b2a20"><span class="p"><img src="covers/lodestone.jpg" alt="" loading="lazy"></span><span class="x"><b>Lodestone</b><span>Bend a steel ball into the goal with magnets.</span></span></a>
+<a class="t " href="/slosh/" style="--c:#0c2540"><span class="p"><img src="covers/slosh.jpg" alt="" loading="lazy"></span><span class="x"><b>Slosh</b><span>A liquid fighter’s training room. Learn the moves, then tune the physics.</span></span></a>
+<a class="t " href="/writhe-undercroft/" style="--c:#2c0a10"><span class="p"><img src="covers/writhe-undercroft.jpg" alt="" loading="lazy"></span><span class="x"><b>Writhe: Undercroft</b><span>The earlier, top-down Writhe. Survive ten minutes and mutate.</span></span></a>
+<a class="t " href="/rigrunner/" style="--c:#20262f"><span class="p"><img src="covers/rigrunner.jpg" alt="" loading="lazy"></span><span class="x"><b>RigRunner</b><span>Upload any 3D model, give it a skeleton, then run around as it.</span></span></a>
+<a class="t " href="/voxel-gore-sandbox/" style="--c:#3a1c18"><span class="p"><img src="covers/voxel-gore-sandbox.jpg" alt="" loading="lazy"></span><span class="x"><b>Voxel Gore Sandbox</b><span>Blocky ragdolls, and far too many ways to take them apart. Cartoon gore.</span></span></a>
+<a class="t w1 o0" href="/remnant-choir/" style="--c:#10102e"><span class="p"><img src="covers/remnant-choir.jpg" alt="" loading="lazy"></span><span class="x"><b>Remnant Choir</b><span>A star’s whole life in six playable phases, about ten minutes long.</span></span></a>
+</div>
+<h2 id="toys">Toys and studios</h2>
+<div class="g g-toys">
+<a class="t " href="/Tactful-Digits-/" style="--c:#4a0f22"><span class="p"><img src="covers/tactful-digits.jpg" alt="" loading="lazy"></span><span class="x"><b>Tactful Digits</b><span>A music studio you play with your hands. Made for iPad, and works on a computer too.</span></span></a>
+<a class="t " href="/luminara/" style="--c:#2a1712"><span class="p"><img src="covers/luminara.jpg" alt="" loading="lazy"></span><span class="x"><b>Luminara</b><span>Draw a line and something grows along it.</span></span></a>
+<a class="t " href="/origami-fold-studio/" style="--c:#24367f"><span class="p"><img src="covers/origami-fold-studio.jpg" alt="" loading="lazy"></span><span class="x"><b>Origami fold studio</b><span>Fold paper in 3D, or turn a model into a pattern you can print.</span></span></a>
+<a class="t " href="/video-putty/" style="--c:#5a5470"><span class="p"><img src="covers/video-putty.jpg" alt="" loading="lazy"></span><span class="x"><b>Video Putty</b><span>Stretch, pin, melt, shatter and drown your videos.</span></span></a>
+<a class="t " href="/illusion-darkroom/" style="--c:#3a2412"><span class="p"><img src="covers/illusion-darkroom.jpg" alt="" loading="lazy"></span><span class="x"><b>Illusion Darkroom</b><span>Turn a photo into an endless loop and save it as a GIF.</span></span></a>
+<a class="t " href="/four-crayon-studio/" style="--c:#1c2a52"><span class="p"><img src="covers/four-crayon-studio.jpg" alt="" loading="lazy"></span><span class="x"><b>Four Crayon Studio</b><span>Any picture, redrawn as four unbroken crayon lines that never cross.</span></span></a>
+<a class="t " href="/ascii-3d/" style="--c:#12291c"><span class="p"><img src="covers/ascii-3d.jpg" alt="" loading="lazy"></span><span class="x"><b>ASCII 3D</b><span>Spinning shapes made of text. Break them, kick them, change the letters.</span></span></a>
+<a class="t " href="/morphogen/" style="--c:#4d5f86"><span class="p"><img src="covers/morphogen.jpg" alt="" loading="lazy"></span><span class="x"><b>Morphogen</b><span>Breed 3D creatures and watch a species learn to walk.</span></span></a>
+<a class="t w0 o1" href="/creature-evolution-lab/" style="--c:#4d6a48"><span class="p"><img src="covers/creature-evolution-lab.jpg" alt="" loading="lazy"></span><span class="x"><b>Creature Evolution Lab</b><span>Build a wobbly creature and let evolution teach it to run.</span></span></a>
+</div>
+<h2 id="animations">Animations</h2>
+<div class="g g-animations">
+<a class="t " href="/turnip-lous-big-number/" style="--c:#a81f3b"><span class="p"><img src="covers/turnip-lous-big-number.jpg" alt="" loading="lazy"></span><span class="x"><b>Turnip Lou’s big number</b><span>One turnip, one spotlight, nine scenes.</span></span></a>
+<a class="t " href="/turnip-lou-dances/" style="--c:#b82a72"><span class="p"><img src="covers/turnip-lou-dances.jpg" alt="" loading="lazy"></span><span class="x"><b>Turnip Lou dances</b><span>A turnip in dungarees, alone in a greenhouse.</span></span></a>
+<a class="t " href="/palmer/" style="--c:#28606e"><span class="p"><img src="covers/palmer.jpg" alt="" loading="lazy"></span><span class="x"><b>Palmer the dancing hand</b><span>Two odd eyes, one arm, eight scenes.</span></span></a>
+<a class="t w1 o0" href="/juno-flares/" style="--c:#0d6f70"><span class="p"><img src="covers/juno-flares.jpg" alt="" loading="lazy"></span><span class="x"><b>Juno Flares</b><span>Real recorded dancers, redrawn on a 32 by 32 grid.</span></span></a>
+</div>
+</main>
+<footer>Everything here runs in your browser. Progress is saved on the device you play on.</footer>
+</body></html>

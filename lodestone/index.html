@@ -1,0 +1,720 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Lodestone</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@500;800;900&family=Martian+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one lab sheet. Stamped header, the field plate, an instrument strip beneath. Single committed look: filings on cool bench paper. */
+:root {
+  --paper: #e7e9e1;
+  --paper-2: #dcdfd5;
+  --rule: #c4c9bd;
+  --ink: #1b1f23;
+  --ink-2: #5a6159;
+  --north: #c8372c;
+  --south: #2b55c3;
+  --brass: #a87b20;
+  --f-disp: 'Big Shoulders Display', 'Arial Narrow', Impact, sans-serif;
+  --f-mono: 'Martian Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  color-scheme: light;
+}
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--f-mono); font-size: 12px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  -webkit-tap-highlight-color: transparent;
+}
+.app { max-width: 1000px; margin: 0 auto; padding-block: 14px 24px; display: grid; gap: 12px; }
+
+header { display: flex; align-items: end; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; border-bottom: 2px solid var(--ink); padding-bottom: 8px; }
+.mark { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.mark h1 { margin: 0; font-family: var(--f-disp); font-weight: 900; font-size: clamp(34px, 6vw, 52px); line-height: .85; letter-spacing: .02em; text-transform: uppercase; }
+.mark h1 .n { color: var(--north); } .mark h1 .s { color: var(--south); }
+.mark small { color: var(--ink-2); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }
+.lvl { display: flex; align-items: baseline; gap: 14px; }
+.lvl .num { font-family: var(--f-disp); font-weight: 800; font-size: 30px; line-height: 1; font-variant-numeric: tabular-nums; }
+.lvl .num em { font-style: normal; color: var(--ink-2); font-weight: 500; font-size: 20px; }
+.lvl .name { font-family: var(--f-disp); font-weight: 800; font-size: 22px; text-transform: uppercase; letter-spacing: .06em; }
+.stars { display: inline-flex; gap: 3px; }
+.stars svg { width: 16px; height: 16px; }
+
+.plate { position: relative; border: 2px solid var(--ink); background: var(--paper); touch-action: none; user-select: none; -webkit-user-select: none; }
+.plate canvas { display: block; width: 100%; height: auto; aspect-ratio: 800 / 520; max-width: 100%; cursor: crosshair; }
+.plate .tick { position: absolute; font-size: 9px; color: var(--ink-2); letter-spacing: .08em; pointer-events: none; }
+.plate .tl { left: 6px; top: 4px; } .plate .br { right: 6px; bottom: 4px; }
+
+.toast { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 8px 14px; display: flex; gap: 12px; align-items: baseline; white-space: nowrap; max-width: calc(100% - 24px); pointer-events: none; transition: opacity .2s; }
+.toast b { font-family: var(--f-disp); font-weight: 800; font-size: 20px; text-transform: uppercase; letter-spacing: .05em; }
+.toast span { font-size: 11px; opacity: .8; white-space: normal; }
+
+.sheet { position: absolute; inset: 0; background: color-mix(in srgb, var(--paper) 90%, transparent); display: grid; place-items: center; padding: 16px; overflow: auto; }
+.card { background: var(--paper); border: 2px solid var(--ink); padding: 20px 22px; display: grid; gap: 14px; max-width: 560px; width: 100%; box-shadow: 6px 6px 0 var(--ink); }
+.card h2 { margin: 0; font-family: var(--f-disp); font-weight: 900; font-size: clamp(36px, 7vw, 56px); line-height: .9; text-transform: uppercase; text-wrap: balance; }
+.card p { margin: 0; color: var(--ink-2); line-height: 1.6; }
+.card .big-stars svg { width: 34px; height: 34px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+.grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 560px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.tile { border: 1.5px solid var(--ink); background: var(--paper); padding: 8px 10px; text-align: left; display: grid; gap: 4px; cursor: pointer; font: inherit; color: inherit; min-width: 0; }
+.tile:hover:not(:disabled) { background: var(--paper-2); }
+.tile:disabled { opacity: .38; cursor: not-allowed; }
+.tile.cur { box-shadow: inset 0 0 0 2px var(--ink); }
+.tile .tn { font-family: var(--f-disp); font-weight: 800; font-size: 24px; line-height: 1; }
+.tile .tt { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .stars svg { width: 11px; height: 11px; }
+
+.strip { display: flex; gap: 10px 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.tray { display: flex; align-items: center; gap: 10px; }
+.chips { display: flex; gap: 5px; }
+.chip { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--ink); display: grid; place-items: center; font-family: var(--f-disp); font-weight: 800; font-size: 13px; }
+.chip.full { background: var(--ink); color: var(--paper); }
+.chip.used { border-style: dashed; color: transparent; }
+.label { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); }
+.readout { font-variant-numeric: tabular-nums; display: flex; gap: 16px; flex-wrap: wrap; }
+.readout b { color: var(--ink); font-weight: 600; }
+
+button.btn { font: inherit; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; border: 1.5px solid var(--ink); background: var(--paper); color: var(--ink); padding: 9px 13px; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; }
+button.btn:hover { background: var(--paper-2); }
+button.btn.go { background: var(--ink); color: var(--paper); font-weight: 600; padding-inline: 18px; }
+button.btn.go:hover { background: var(--north); border-color: var(--north); }
+button.btn kbd { font: inherit; font-size: 9px; opacity: .6; border: 1px solid currentColor; padding: 1px 4px; }
+button:focus-visible, .tile:focus-visible { outline: 2px solid var(--south); outline-offset: 2px; }
+.btns { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.hint { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; border-top: 1px solid var(--rule); padding-top: 10px; line-height: 1.6; }
+.hint .label { padding-top: 2px; }
+.hint p { margin: 0; }
+.legend { color: var(--ink-2); }
+.legend i { font-style: normal; color: var(--ink); }
+@media (max-width: 520px) { button.btn kbd { display: none; } .hint { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+<div class="app">
+  <header>
+    <div class="mark">
+      <h1>Lode<span class="n">s</span>t<span class="s">o</span>ne</h1>
+      <small>Field puzzles for one steel ball</small>
+    </div>
+    <div class="lvl">
+      <span class="num" id="lvNum">01<em>/12</em></span>
+      <span class="name" id="lvName">Push</span>
+      <span class="stars" id="lvStars"></span>
+    </div>
+  </header>
+
+  <div class="plate" id="plate">
+    <canvas id="board" width="800" height="520" aria-label="Game board"></canvas>
+    <span class="tick tl">FIELD PLATE · 800 × 520</span>
+    <span class="tick br" id="tickT">t = 0.00 s</span>
+    <div class="toast" id="toast" hidden><b id="toastT"></b><span id="toastS"></span></div>
+    <div class="sheet" id="win" hidden>
+      <div class="card">
+        <span class="label" id="winLabel">Captured in 2.41 s</span>
+        <h2 id="winTitle">Captured</h2>
+        <div class="stars big-stars" id="winStars"></div>
+        <p id="winText"></p>
+        <div class="row">
+          <button class="btn go" id="btnNext">Next level <kbd>N</kbd></button>
+          <button class="btn" id="btnAgain">Chase the stars <kbd>R</kbd></button>
+        </div>
+      </div>
+    </div>
+    <div class="sheet" id="select" hidden>
+      <div class="card">
+        <span class="label">Choose a plate</span>
+        <div class="grid" id="grid"></div>
+        <div class="row"><button class="btn" id="btnCloseSel">Back to the bench</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="strip">
+    <div class="tray">
+      <span class="label">Magnets</span>
+      <div class="chips" id="chips"></div>
+    </div>
+    <div class="readout label">
+      <span>B at cursor <b id="bRead">0.0 mT</b></span>
+      <span>Attempt <b id="att">0</b></span>
+    </div>
+    <div class="btns">
+      <button class="btn go" id="btnLaunch">Launch <kbd>Space</kbd></button>
+      <button class="btn" id="btnClear">Clear <kbd>C</kbd></button>
+      <button class="btn" id="btnLevels">Plates</button>
+      <button class="btn" id="btnSound" aria-pressed="true">Sound on</button>
+    </div>
+  </div>
+
+  <div class="hint">
+    <span class="label">Note</span>
+    <p id="hint"></p>
+    <span class="label">Bench</span>
+    <p class="legend"><i>Tap empty space</i> to drop a magnet · <i>tap a magnet</i> to flip N/S · <i>drag</i> to move · <i>drag off the plate</i> or right-click to remove. The dotted line is the part of the flight you can predict. Your last flight stays as a faint ghost.</p>
+  </div>
+</div>
+
+<script>
+// ===== LODESTONE physics core (pure, deterministic) =====
+const W = 800, H = 520, BR = 8, MR = 16, WALL = 5, K = 2.4e6, SOFT = 420,
+  DT = 1 / 240, TMAX = 8, MAXV = 950, DAMP = 0.12, REST = 0.8, GOALIN = 0.75;
+
+function mkSim(L) {
+  const a = L.launcher.a * Math.PI / 180;
+  return { x: L.launcher.x, y: L.launcher.y, vx: Math.cos(a) * L.launcher.s, vy: Math.sin(a) * L.launcher.s,
+    p: L.pol || 1, t: 0, done: null, got: [], inGate: [], slow: 0, events: [] };
+}
+
+function segHit(s, w, rad) {
+  const [x1, y1, x2, y2] = w;
+  const ex = x2 - x1, ey = y2 - y1, l2 = ex * ex + ey * ey || 1;
+  let u = ((s.x - x1) * ex + (s.y - y1) * ey) / l2; u = u < 0 ? 0 : u > 1 ? 1 : u;
+  const qx = x1 + ex * u, qy = y1 + ey * u, dx = s.x - qx, dy = s.y - qy, d = Math.hypot(dx, dy);
+  return d < rad ? { qx, qy, dx, dy, d } : null;
+}
+function bounce(s, nx, ny) {
+  const vn = s.vx * nx + s.vy * ny;
+  if (vn < 0) { s.vx -= (1 + REST) * vn * nx; s.vy -= (1 + REST) * vn * ny; if (vn < -40) s.events.push(['bounce', -vn]); }
+}
+
+function step(L, ms, s) {
+  if (s.done) return;
+  let ax = 0, ay = 0;
+  for (let i = 0; i < ms.length; i++) {
+    const m = ms[i], dx = m.x - s.x, dy = m.y - s.y, r2 = dx * dx + dy * dy, r = Math.sqrt(r2) || 1;
+    const f = -(s.p * m.p) * K * (m.k || 1) / (r2 + SOFT);
+    ax += f * dx / r; ay += f * dy / r;
+  }
+  s.vx += ax * DT; s.vy += ay * DT;
+  const d = 1 - DAMP * DT; s.vx *= d; s.vy *= d;
+  const sp = Math.hypot(s.vx, s.vy);
+  if (sp > MAXV) { s.vx *= MAXV / sp; s.vy *= MAXV / sp; }
+  s.x += s.vx * DT; s.y += s.vy * DT; s.t += DT;
+
+  // spikes first (lethal)
+  for (const w of L.spikes || []) if (segHit(s, w, BR + 3)) { s.done = 'spike'; return; }
+  // board edges
+  if (s.x < BR) { s.x = BR; bounce(s, 1, 0); }
+  if (s.x > W - BR) { s.x = W - BR; bounce(s, -1, 0); }
+  if (s.y < BR) { s.y = BR; bounce(s, 0, 1); }
+  if (s.y > H - BR) { s.y = H - BR; bounce(s, 0, -1); }
+  // walls
+  for (const w of L.walls || []) {
+    const h = segHit(s, w, BR + WALL);
+    if (h) { const nx = h.dx / (h.d || 1), ny = h.dy / (h.d || 1); s.x = h.qx + nx * (BR + WALL); s.y = h.qy + ny * (BR + WALL); bounce(s, nx, ny); }
+  }
+  // magnets are solid
+  for (const m of ms) {
+    const dx = s.x - m.x, dy = s.y - m.y, dd = Math.hypot(dx, dy), R = MR + BR;
+    if (dd < R) { const nx = dx / (dd || 1), ny = dy / (dd || 1); s.x = m.x + nx * R; s.y = m.y + ny * R; bounce(s, nx, ny); }
+  }
+  // gates
+  (L.gates || []).forEach((g, i) => {
+    const inside = Math.hypot(s.x - g.x, s.y - g.y) < 18;
+    if (inside && !s.inGate[i]) { s.p = -s.p; s.events.push(['flip']); }
+    s.inGate[i] = inside;
+  });
+  // stars
+  (L.stars || []).forEach((st, i) => {
+    if (!s.got.includes(i) && Math.hypot(s.x - st.x, s.y - st.y) < 17) { s.got.push(i); s.events.push(['star', s.got.length]); }
+  });
+  // goal
+  if (Math.hypot(s.x - L.goal.x, s.y - L.goal.y) < L.goal.r * GOALIN) { s.done = 'win'; return; }
+  // stall / time
+  if (sp < 14) s.slow += DT; else s.slow = 0;
+  if (s.slow > 0.7) { s.done = 'stall'; return; }
+  if (s.t > TMAX) s.done = 'time';
+}
+
+// placement rules
+function canPlace(L, mags, x, y, ignore) {
+  if (x < MR + 4 || y < MR + 4 || x > W - MR - 4 || y > H - MR - 4) return false;
+  const pts = [[L.launcher.x, L.launcher.y, 44], [L.goal.x, L.goal.y, L.goal.r + MR + 10]];
+  for (const m of (L.fixed || [])) pts.push([m.x, m.y, MR * 2 + 8]);
+  mags.forEach((m, i) => { if (i !== ignore) pts.push([m.x, m.y, MR * 2 + 6]); });
+  for (const g of (L.gates || [])) pts.push([g.x, g.y, 18 + MR + 4]);
+  for (const [px, py, r] of pts) if (Math.hypot(x - px, y - py) < r) return false;
+  const probe = { x, y };
+  for (const w of (L.walls || []).concat(L.spikes || [])) if (segHit(probe, w, MR + WALL + 4)) return false;
+  return true;
+}
+
+function runFull(L, mags, stride) {
+  const ms = (L.fixed || []).concat(mags), s = mkSim(L), path = [[s.x, s.y]];
+  let n = 0;
+  while (!s.done) { step(L, ms, s); s.events.length = 0; if (++n % (stride || 4) === 0) path.push([s.x, s.y]); }
+  path.push([s.x, s.y]);
+  return { s, path };
+}
+
+const LEVELS = [{"name":"Push","hint":"Tap the plate to drop a magnet, then tap it to flip N and S. Watch the dotted line bend.","preview":3,"launcher":{"x":70,"y":430,"a":-10,"s":320},"goal":{"x":720,"y":110,"r":24},"inv":1,"spikes":[[796,190,796,520]],"stars":[{"x":356,"y":374},{"x":578,"y":288},{"x":746,"y":181}]},{"name":"Pull","hint":"Your ball is a north pole. Opposite poles pull, like poles push. Either can work here.","preview":2.5,"launcher":{"x":70,"y":90,"a":0,"s":300},"goal":{"x":600,"y":430,"r":24},"inv":1,"walls":[[0,250,470,250]],"spikes":[[796,0,796,520]],"stars":[{"x":293,"y":94},{"x":472,"y":199},{"x":555,"y":327}]},{"name":"Hairpin","hint":"Swing the ball around the end of the wall.","preview":1.6,"launcher":{"x":70,"y":140,"a":0,"s":300},"goal":{"x":200,"y":400,"r":24},"inv":1,"walls":[[0,260,520,260]],"spikes":[[796,0,796,250]],"stars":[{"x":627,"y":234},{"x":672,"y":381},{"x":408,"y":464}]},{"name":"Underpass","hint":"Duck under the wall, then climb.","preview":1.4,"launcher":{"x":70,"y":460,"a":-45,"s":330},"goal":{"x":580,"y":110,"r":24},"inv":2,"walls":[[400,0,400,330]],"spikes":[[300,516,800,516]],"stars":[{"x":370,"y":372},{"x":625,"y":334},{"x":731,"y":215}]},{"name":"Black Hole","hint":"The fixed pole is hungry. Feed it nothing.","preview":1.2,"launcher":{"x":70,"y":260,"a":0,"s":280},"goal":{"x":730,"y":260,"r":24},"inv":2,"fixed":[{"x":400,"y":260,"p":-1,"k":1.6}],"spikes":[[796,0,796,200],[796,320,796,520]],"stars":[{"x":263,"y":240},{"x":486,"y":224},{"x":629,"y":239}]},{"name":"Turncoat","hint":"Gates swap your ball’s polarity.","preview":1.2,"launcher":{"x":70,"y":420,"a":0,"s":300},"goal":{"x":710,"y":80,"r":24},"inv":1,"gates":[{"x":330,"y":420}],"fixed":[{"x":620,"y":200,"p":1,"k":1.3}],"walls":[[520,270,520,520]],"spikes":[[4,4,400,4]],"stars":[{"x":312,"y":258},{"x":489,"y":79},{"x":611,"y":87}]},{"name":"Slalom","hint":"Over one wall, under the next. Mind the ceiling.","preview":1,"launcher":{"x":70,"y":440,"a":0,"s":320},"goal":{"x":720,"y":440,"r":24},"inv":2,"walls":[[260,0,260,320],[520,200,520,520]],"spikes":[[270,4,510,4]],"stars":[{"x":592,"y":114},{"x":674,"y":103},{"x":656,"y":323}]},{"name":"Keyhole","hint":"The only way in is from the far side.","preview":1,"launcher":{"x":70,"y":80,"a":0,"s":300},"goal":{"x":395,"y":260,"r":22},"inv":2,"walls":[[330,195,470,195],[330,195,330,325],[330,325,470,325]],"spikes":[[4,140,4,520]],"stars":[{"x":470,"y":100},{"x":761,"y":203},{"x":603,"y":332}]},{"name":"Minefield","hint":"Read the filings before you place anything.","preview":0.9,"launcher":{"x":60,"y":260,"a":0,"s":300},"goal":{"x":740,"y":260,"r":24},"inv":2,"fixed":[{"x":250,"y":150,"p":1},{"x":250,"y":370,"p":-1},{"x":450,"y":260,"p":1},{"x":600,"y":120,"p":-1},{"x":600,"y":400,"p":1}],"spikes":[[796,0,796,200],[796,320,796,520]],"stars":[{"x":410,"y":419},{"x":577,"y":459},{"x":681,"y":462}]},{"name":"Needle","hint":"Fifty pixels of daylight.","preview":0.8,"launcher":{"x":70,"y":460,"a":-30,"s":300},"goal":{"x":720,"y":100,"r":24},"inv":2,"spikes":[[450,0,450,235],[450,285,450,520]],"stars":[{"x":286,"y":340},{"x":437,"y":260},{"x":596,"y":168}]},{"name":"Double Agent","hint":"Two gates. Keep track of who you are.","preview":0.8,"launcher":{"x":70,"y":100,"a":20,"s":300},"goal":{"x":720,"y":460,"r":24},"inv":2,"gates":[{"x":300,"y":210},{"x":520,"y":380}],"fixed":[{"x":420,"y":90,"p":1,"k":1.3},{"x":650,"y":280,"p":1,"k":1.2}],"spikes":[[0,516,600,516]],"stars":[{"x":308,"y":197},{"x":479,"y":247},{"x":665,"y":346}]},{"name":"Lodestar","hint":"Everything you have learned, all at once.","preview":0.7,"launcher":{"x":70,"y":470,"a":-60,"s":340},"goal":{"x":730,"y":470,"r":24},"inv":3,"gates":[{"x":200,"y":200}],"fixed":[{"x":400,"y":110,"p":1,"k":1.5}],"spikes":[[400,200,400,520]],"walls":[[560,0,560,300]],"stars":[{"x":285,"y":241},{"x":422,"y":184},{"x":576,"y":371}]}];
+
+(() => {
+const $ = id => document.getElementById(id);
+const cv = $('board'), ctx = cv.getContext('2d');
+const css = getComputedStyle(document.documentElement);
+const C = {};
+['paper', 'paper-2', 'rule', 'ink', 'ink-2', 'north', 'south', 'brass'].forEach(k => C[k] = css.getPropertyValue('--' + k).trim());
+const FD = "'Big Shoulders Display', 'Arial Narrow', Impact, sans-serif";
+const FM = "'Martian Mono', ui-monospace, monospace";
+const polC = p => p > 0 ? C.north : C.south;
+
+// ---------- save ----------
+let save = { best: [], unlocked: 1, sound: true };
+try { const s = JSON.parse(localStorage.getItem('lodestone-v1')); if (s) save = Object.assign(save, s); } catch (e) {}
+const persist = () => { try { localStorage.setItem('lodestone-v1', JSON.stringify(save)); } catch (e) {} };
+
+// ---------- audio ----------
+let AC = null;
+function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume(); }
+function tone(f, d, type, vol, slide, when) {
+  if (!AC || !save.sound) return;
+  const t = AC.currentTime + (when || 0), o = AC.createOscillator(), g = AC.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || .15, t + .008); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d + .02);
+}
+const sfx = {
+  place: () => tone(520, .07, 'triangle', .12, 300),
+  flip: p => { tone(p > 0 ? 440 : 660, .06, 'square', .05); tone(p > 0 ? 660 : 440, .08, 'square', .05, null, .05); },
+  remove: () => tone(300, .12, 'triangle', .1, 120),
+  bounce: v => tone(140 + Math.min(v, 600) * .2, .07, 'sine', Math.min(.22, v / 1500)),
+  star: n => { tone(880 * Math.pow(1.26, n - 1), .35, 'sine', .14); tone(1320 * Math.pow(1.26, n - 1), .25, 'sine', .05, null, .03); },
+  gate: () => tone(300, .18, 'sawtooth', .05, 900),
+  launch: () => tone(180, .16, 'triangle', .14, 520),
+  win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .4, 'triangle', .12, null, i * .09)),
+  fail: () => { tone(160, .35, 'sawtooth', .07, 60); },
+  nope: () => tone(110, .08, 'square', .05),
+};
+
+// ---------- state ----------
+let li = 0, L = null, mags = [], mode = 'edit', sim = null, simMs = null, trail = [], ghost = null,
+  preview = [], previewEnd = null, attempts = 0, hover = null, drag = null, shake = 0, lastBall = null,
+  sparks = [], acc = 0, flash = null, toastTimer = 0;
+
+// filings: fixed jittered sample points
+const FIL = [];
+(() => { let sd = 7; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  for (let y = 6; y < H; y += 11) for (let x = 6; x < W; x += 11) FIL.push([x + (r() - .5) * 8, y + (r() - .5) * 8, r() * Math.PI, .6 + r() * .8]); })();
+
+// paper grid, cached
+let gridCv = null;
+function buildGrid(scale) {
+  gridCv = document.createElement('canvas'); gridCv.width = W * scale; gridCv.height = H * scale;
+  const g = gridCv.getContext('2d'); g.scale(scale, scale);
+  g.fillStyle = C.paper; g.fillRect(0, 0, W, H);
+  for (let x = 0; x <= W; x += 20) { g.strokeStyle = x % 100 ? 'rgba(27,31,35,.05)' : 'rgba(27,31,35,.11)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x + .5, 0); g.lineTo(x + .5, H); g.stroke(); }
+  for (let y = 0; y <= H; y += 20) { g.strokeStyle = y % 100 ? 'rgba(27,31,35,.05)' : 'rgba(27,31,35,.11)'; g.beginPath(); g.moveTo(0, y + .5); g.lineTo(W, y + .5); g.stroke(); }
+}
+let SC = 1;
+function resize() {
+  const r = cv.getBoundingClientRect(), dpr = Math.min(2.5, window.devicePixelRatio || 1);
+  const pw = Math.max(200, Math.round(r.width * dpr));
+  cv.width = pw; cv.height = Math.round(pw * H / W); SC = pw / W; buildGrid(SC);
+}
+window.addEventListener('resize', resize);
+
+// ---------- level flow ----------
+function loadLevel(i) {
+  li = i; L = LEVELS[i]; mags = []; ghost = null; attempts = 0; mode = 'edit'; sim = null; lastBall = null; trail = []; sparks = [];
+  $('win').hidden = true; $('select').hidden = true; hideToast();
+  onChange(); hud();
+}
+function onChange() {
+  computePreview(); hud();
+}
+function computePreview() {
+  const s = mkSim(L), ms = (L.fixed || []).concat(mags), n = Math.round(L.preview / DT);
+  preview = [[s.x, s.y]];
+  for (let i = 0; i < n && !s.done; i++) { step(L, ms, s); s.events.length = 0; if (i % 6 === 5) preview.push([s.x, s.y, s.p]); }
+  previewEnd = s.done ? [s.x, s.y, s.done] : null;
+}
+function starsSVG(n, of) {
+  let h = '';
+  for (let i = 0; i < of; i++) h += `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.8 6.2 6.7.6-5.1 4.4 1.6 6.6L12 16.8l-6 3.5 1.6-6.6-5.1-4.4 6.7-.6z" fill="${i < n ? C.brass : 'none'}" stroke="${i < n ? C.brass : C['ink-2']}" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+  return h;
+}
+function hud() {
+  $('lvNum').innerHTML = String(li + 1).padStart(2, '0') + '<em>/' + LEVELS.length + '</em>';
+  $('lvName').textContent = L.name;
+  $('lvStars').innerHTML = starsSVG(save.best[li] || 0, 3);
+  $('lvStars').setAttribute('aria-label', (save.best[li] || 0) + ' of 3 stars');
+  $('hint').textContent = L.hint + ' Preview: ' + L.preview.toFixed(1) + ' s.';
+  let ch = '';
+  for (let i = 0; i < L.inv; i++) ch += `<span class="chip ${i < L.inv - mags.length ? 'full' : 'used'}">M</span>`;
+  $('chips').innerHTML = ch;
+  $('att').textContent = attempts;
+  $('btnLaunch').firstChild.textContent = mode === 'run' ? 'Relaunch ' : 'Launch ';
+}
+function launch() {
+  audio(); hideToast(); $('win').hidden = true;
+  mode = 'run'; sim = mkSim(L); simMs = (L.fixed || []).concat(mags.map(m => ({ ...m }))); trail = []; acc = 0; lastBall = null;
+  attempts++; sfx.launch(); hud();
+}
+function stopRun() { if (mode === 'run') { ghost = trail.slice(); mode = 'edit'; sim = null; hud(); } lastBall = null; }
+const FAIL = {
+  spike: ['Spiked', 'The ball touched a spike strip.'],
+  stall: ['Stuck', 'The ball came to rest before the goal.'],
+  time: ['Lost in the field', 'Eight seconds passed without a capture.'],
+};
+function finish() {
+  const s = sim; ghost = trail.slice(); lastBall = { x: s.x, y: s.y, p: s.p, done: s.done };
+  mode = 'edit';
+  if (s.done === 'win') {
+    const n = s.got.length, prev = save.best[li] || 0;
+    save.best[li] = Math.max(prev, n); save.unlocked = Math.max(save.unlocked, li + 2); persist();
+    sfx.win(); burst(L.goal.x, L.goal.y, C.brass, 36);
+    setTimeout(() => showWin(n, prev, s.t), 450);
+  } else {
+    sfx.fail(); if (s.done === 'spike') { shake = 10; burst(s.x, s.y, C.north, 20); }
+    const [a, b] = FAIL[s.done]; showToast(a, b + ' Press Space to try again.', 0);
+  }
+  sim = null; hud();
+}
+function showWin(n, prev, t) {
+  const last = li === LEVELS.length - 1;
+  $('winLabel').textContent = 'Captured in ' + t.toFixed(2) + ' s · attempt ' + attempts;
+  $('winTitle').textContent = n === 3 ? 'Perfect field' : n === 0 ? 'Captured' : 'Captured';
+  $('winStars').innerHTML = starsSVG(n, 3);
+  $('winText').textContent = n === 3
+    ? (last ? 'Every plate, every star. You read magnetic fields better than most textbooks.' : 'All three stars on the flight path. Clean.')
+    : 'You collected ' + n + ' of 3 stars' + (prev > n ? ' (best so far: ' + prev + ')' : '') + '. Each star sits on a real solution path.';
+  $('btnNext').hidden = last;
+  $('btnAgain').textContent = n === 3 ? 'Replay plate' : 'Chase the stars';
+  $('win').hidden = false;
+  setTimeout(() => (last ? $('btnAgain') : $('btnNext')).focus({ preventScroll: true }), 30);
+}
+function showToast(a, b, ms) {
+  $('toastT').textContent = a; $('toastS').textContent = b; $('toast').hidden = false;
+  clearTimeout(toastTimer); if (ms) toastTimer = setTimeout(hideToast, ms);
+}
+function hideToast() { $('toast').hidden = true; }
+function openSelect() {
+  let h = '';
+  LEVELS.forEach((lv, i) => {
+    const locked = i >= save.unlocked;
+    h += `<button class="tile ${i === li ? 'cur' : ''}" data-i="${i}" ${locked ? 'disabled' : ''} aria-label="Plate ${i + 1}: ${lv.name}${locked ? ', locked' : ''}">
+      <span class="tn">${String(i + 1).padStart(2, '0')}</span><span class="tt">${locked ? 'Locked' : lv.name}</span><span class="stars">${starsSVG(save.best[i] || 0, 3)}</span></button>`;
+  });
+  $('grid').innerHTML = h; $('select').hidden = false;
+}
+$('grid').addEventListener('click', e => { const b = e.target.closest('.tile'); if (b && !b.disabled) loadLevel(+b.dataset.i); });
+
+// ---------- input ----------
+function toBoard(e) {
+  const r = cv.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
+  return { x, y, out: x < -4 || y < -4 || x > W + 4 || y > H + 4 };
+}
+function hitMag(p) { for (let i = mags.length - 1; i >= 0; i--) if (Math.hypot(p.x - mags[i].x, p.y - mags[i].y) < MR + 6) return i; return -1; }
+cv.addEventListener('pointerdown', e => {
+  audio();
+  if (!$('win').hidden || !$('select').hidden) return;
+  const p = toBoard(e);
+  if (mode === 'run') stopRun();
+  lastBall = null; hideToast();
+  const i = hitMag(p);
+  if (i >= 0) {
+    drag = { i, sx: p.x, sy: p.y, ox: mags[i].x - p.x, oy: mags[i].y - p.y, moved: false, removing: false };
+  } else if (mags.length < L.inv && canPlace(L, mags, p.x, p.y, -1)) {
+    mags.push({ x: p.x, y: p.y, p: 1 }); sfx.place(); burst(p.x, p.y, C.ink, 8);
+    drag = { i: mags.length - 1, sx: p.x, sy: p.y, ox: 0, oy: 0, moved: true, fresh: true, removing: false };
+    onChange();
+  } else {
+    sfx.nope(); flash = { x: p.x, y: p.y, t: 0 };
+    if (mags.length >= L.inv) showToast('No magnets left', 'Tap one to flip it, or drag it off the plate to reuse it.', 2200);
+    return;
+  }
+  try { cv.setPointerCapture(e.pointerId); } catch (er) {}
+});
+cv.addEventListener('pointermove', e => {
+  const p = toBoard(e); hover = p.out ? null : p;
+  if (!drag) return;
+  if (!drag.moved && Math.hypot(p.x - drag.sx, p.y - drag.sy) > 6) drag.moved = true;
+  if (!drag.moved) return;
+  const m = mags[drag.i];
+  drag.removing = p.out; drag.px = p.x; drag.py = p.y;
+  if (!p.out) {
+    const nx = p.x + drag.ox, ny = p.y + drag.oy;
+    if (canPlace(L, mags, nx, ny, drag.i)) { m.x = nx; m.y = ny; onChange(); }
+  }
+});
+function endDrag(e) {
+  if (!drag) return;
+  const m = mags[drag.i];
+  if (!drag.moved) { m.p = -m.p; sfx.flip(m.p); burst(m.x, m.y, polC(m.p), 10); onChange(); }
+  else if (drag.removing) { mags.splice(drag.i, 1); sfx.remove(); onChange(); }
+  drag = null;
+}
+cv.addEventListener('pointerup', endDrag);
+cv.addEventListener('pointercancel', () => { drag = null; });
+cv.addEventListener('pointerleave', () => { if (!drag) hover = null; });
+cv.addEventListener('contextmenu', e => {
+  e.preventDefault(); const i = hitMag(toBoard(e));
+  if (i >= 0) { if (mode === 'run') stopRun(); mags.splice(i, 1); sfx.remove(); onChange(); }
+});
+$('btnLaunch').onclick = launch;
+$('btnClear').onclick = () => { stopRun(); mags = []; sfx.remove(); onChange(); };
+$('btnLevels').onclick = () => { stopRun(); openSelect(); };
+$('btnCloseSel').onclick = () => { $('select').hidden = true; };
+$('btnNext').onclick = () => loadLevel(Math.min(li + 1, LEVELS.length - 1));
+$('btnAgain').onclick = () => { $('win').hidden = true; lastBall = null; };
+const sndBtn = $('btnSound');
+const syncSnd = () => { sndBtn.textContent = save.sound ? 'Sound on' : 'Sound off'; sndBtn.setAttribute('aria-pressed', save.sound); };
+sndBtn.onclick = () => { save.sound = !save.sound; persist(); syncSnd(); audio(); };
+syncSnd();
+document.addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('input,textarea')) return;
+  if (e.code === 'Space') { e.preventDefault(); if (!$('select').hidden) return; launch(); }
+  else if (e.key === 'r' || e.key === 'R') { $('win').hidden = true; stopRun(); lastBall = null; hideToast(); }
+  else if ((e.key === 'n' || e.key === 'N') && !$('win').hidden && li < LEVELS.length - 1) loadLevel(li + 1);
+  else if (e.key === 'c' || e.key === 'C') { stopRun(); mags = []; onChange(); }
+  else if (e.key === 'Escape') { $('select').hidden = true; $('win').hidden = true; }
+});
+
+// ---------- particles ----------
+function burst(x, y, col, n) {
+  for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = 40 + Math.random() * 160; sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: .5 + Math.random() * .4, t: 0, col }); }
+}
+
+// ---------- drawing ----------
+const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+function fieldAt(x, y, ms) {
+  let bx = 0, by = 0;
+  for (const m of ms) { const dx = x - m.x, dy = y - m.y, r2 = dx * dx + dy * dy, r = Math.sqrt(r2) || 1, f = m.p * (m.k || 1) / (r2 + SOFT); bx += f * dx / r; by += f * dy / r; }
+  return [bx, by];
+}
+function drawFilings(ms) {
+  const buckets = [[], [], [], []];
+  for (const f of FIL) {
+    const [bx, by] = fieldAt(f[0], f[1], ms), b = Math.hypot(bx, by), s = 1 - Math.exp(-b * 9000);
+    const ang = s < .06 ? f[2] : Math.atan2(by, bx);
+    const len = (2.5 + 5.5 * s) * f[3], cx = Math.cos(ang) * len / 2, cy = Math.sin(ang) * len / 2;
+    buckets[Math.min(3, (s * 4) | 0)].push(f[0] - cx, f[1] - cy, f[0] + cx, f[1] + cy);
+  }
+  ctx.strokeStyle = C.ink; ctx.lineCap = 'round';
+  buckets.forEach((b, i) => {
+    ctx.globalAlpha = [.13, .25, .38, .55][i]; ctx.lineWidth = [1, 1.1, 1.25, 1.4][i]; ctx.beginPath();
+    for (let j = 0; j < b.length; j += 4) { ctx.moveTo(b[j], b[j + 1]); ctx.lineTo(b[j + 2], b[j + 3]); }
+    ctx.stroke();
+  });
+  ctx.globalAlpha = 1;
+}
+function drawSpikes(w) {
+  const [x1, y1, x2, y2] = w, len = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / len, uy = (y2 - y1) / len, nx = -uy, ny = ux;
+  ctx.fillStyle = C.ink; ctx.beginPath();
+  const n = Math.max(1, Math.round(len / 9));
+  for (let i = 0; i < n; i++) {
+    const a = i / n * len, b = (i + 1) / n * len, c = (a + b) / 2;
+    for (const sd of [1, -1]) {
+      ctx.moveTo(x1 + ux * a, y1 + uy * a); ctx.lineTo(x1 + ux * c + nx * 6 * sd, y1 + uy * c + ny * 6 * sd); ctx.lineTo(x1 + ux * b, y1 + uy * b);
+    }
+  }
+  ctx.fill();
+  ctx.strokeStyle = C.north; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+}
+function drawMagnet(m, fixed, alpha, hot) {
+  ctx.globalAlpha = alpha;
+  const R = MR * (fixed && m.k > 1 ? 1 + (m.k - 1) * .5 : 1);
+  if (fixed) {
+    ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(m.x, m.y, R + 5, 0, 7); ctx.fill();
+    ctx.fillStyle = C.paper; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; ctx.beginPath(); ctx.arc(m.x + Math.cos(a) * (R + 2.5), m.y + Math.sin(a) * (R + 2.5), 1.3, 0, 7); ctx.fill(); }
+  } else {
+    ctx.fillStyle = 'rgba(27,31,35,.18)'; ctx.beginPath(); ctx.arc(m.x + 2, m.y + 3, R, 0, 7); ctx.fill();
+  }
+  ctx.fillStyle = polC(m.p); ctx.beginPath(); ctx.arc(m.x, m.y, R, 0, 7); ctx.fill();
+  ctx.strokeStyle = fixed ? C.ink : C.paper; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(m.x, m.y, R - 3, 0, 7); ctx.stroke();
+  if (hot) { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(m.x, m.y, R + 6, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+  ctx.fillStyle = C.paper; ctx.font = `800 ${Math.round(R * 1.2)}px ${FD}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(m.p > 0 ? 'N' : 'S', m.x, m.y + 1);
+  ctx.globalAlpha = 1;
+}
+function drawStar(x, y, r, fill) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+  ctx.closePath();
+  if (fill) { ctx.fillStyle = C.brass; ctx.fill(); }
+  ctx.strokeStyle = C.brass; ctx.lineWidth = 1.5; ctx.stroke();
+}
+function drawPath(pts, col, alpha, w, dash) {
+  if (!pts || pts.length < 2) return;
+  ctx.globalAlpha = alpha; ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineJoin = 'round'; ctx.setLineDash(dash || []);
+  ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (const p of pts) ctx.lineTo(p[0], p[1]); ctx.stroke();
+  ctx.setLineDash([]); ctx.globalAlpha = 1;
+}
+function drawBall(x, y, p) {
+  const g = ctx.createRadialGradient(x - 3, y - 3, 1, x, y, BR + 1);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(.45, '#b9bfc0'); g.addColorStop(1, '#3d4446');
+  ctx.fillStyle = 'rgba(27,31,35,.22)'; ctx.beginPath(); ctx.arc(x + 2, y + 3, BR, 0, 7); ctx.fill();
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, BR, 0, 7); ctx.fill();
+  ctx.strokeStyle = polC(p); ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, BR + 1.5, 0, 7); ctx.stroke();
+}
+
+let now = 0;
+function draw() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(gridCv, 0, 0);
+  const sx = shake ? (Math.random() - .5) * shake : 0, sy = shake ? (Math.random() - .5) * shake : 0;
+  ctx.setTransform(SC, 0, 0, SC, sx * SC, sy * SC);
+  const T = now / 1000;
+
+  const ms = (L.fixed || []).concat(mags);
+  const fms = sim ? ms.concat([{ x: sim.x, y: sim.y, p: sim.p, k: .45 }]) : ms;
+  drawFilings(fms);
+
+  // ghost of last flight
+  drawPath(ghost, C['ink-2'], .45, 1.2, [2, 4]);
+
+  // walls
+  ctx.strokeStyle = C.ink; ctx.lineCap = 'round'; ctx.lineWidth = WALL * 2;
+  for (const w of L.walls || []) { ctx.beginPath(); ctx.moveTo(w[0], w[1]); ctx.lineTo(w[2], w[3]); ctx.stroke(); }
+  for (const w of L.spikes || []) drawSpikes(w);
+
+  // gates
+  for (const g of L.gates || []) {
+    const a = reduce ? 0 : T * 1.8;
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = C.north; ctx.beginPath(); ctx.arc(g.x, g.y, 18, a, a + Math.PI); ctx.stroke();
+    ctx.strokeStyle = C.south; ctx.beginPath(); ctx.arc(g.x, g.y, 18, a + Math.PI, a + Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = C.ink; ctx.font = `800 15px ${FD}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('N⇄S', g.x, g.y + 1);
+  }
+
+  // goal
+  const G = L.goal;
+  for (let i = 0; i < 3; i++) {
+    const ph = reduce ? i / 3 : ((T * .6 + i / 3) % 1);
+    ctx.globalAlpha = (1 - ph) * .5; ctx.strokeStyle = C.brass; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(G.x, G.y, G.r + ph * 22, 0, 7); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = C.paper; ctx.beginPath(); ctx.arc(G.x, G.y, G.r, 0, 7); ctx.fill();
+  ctx.strokeStyle = C.brass; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(G.x, G.y, G.r, 0, 7); ctx.stroke();
+  ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(G.x, G.y, G.r * .55, 0, 7); ctx.stroke();
+  ctx.fillStyle = C.brass; ctx.beginPath(); ctx.arc(G.x, G.y, 3, 0, 7); ctx.fill();
+
+  // stars
+  (L.stars || []).forEach((st, i) => {
+    const got = sim && sim.got.includes(i);
+    if (got) return;
+    const bob = reduce ? 0 : Math.sin(T * 2.4 + i) * 1.5;
+    drawStar(st.x, st.y + bob, 9, true);
+  });
+
+  // launcher
+  const Ln = L.launcher, la = Ln.a * Math.PI / 180;
+  ctx.save(); ctx.translate(Ln.x, Ln.y); ctx.rotate(la);
+  ctx.fillStyle = C.ink; ctx.fillRect(0, -6, 28, 12);
+  ctx.fillStyle = polC(L.pol || 1); ctx.fillRect(22, -6, 6, 12);
+  ctx.restore();
+  ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(Ln.x, Ln.y, 13, 0, 7); ctx.fill();
+  ctx.strokeStyle = C.paper; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(Ln.x, Ln.y, 8, 0, 7); ctx.stroke();
+
+  // preview
+  if (mode !== 'run' && !lastBall) {
+    const n = preview.length;
+    for (let i = 1; i < n; i++) {
+      const p = preview[i], fade = 1 - i / n;
+      ctx.globalAlpha = .15 + .75 * fade; ctx.fillStyle = polC(p[2]);
+      ctx.beginPath(); ctx.arc(p[0], p[1], 1.2 + 1.6 * fade, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    if (previewEnd) {
+      const [x, y, d] = previewEnd;
+      if (d === 'win') { ctx.strokeStyle = C.brass; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 12, 0, 7); ctx.stroke(); }
+      else { ctx.strokeStyle = C.north; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x - 6, y - 6); ctx.lineTo(x + 6, y + 6); ctx.moveTo(x + 6, y - 6); ctx.lineTo(x - 6, y + 6); ctx.stroke(); }
+    }
+  }
+
+  // magnets
+  for (const m of L.fixed || []) drawMagnet(m, true, 1, false);
+  const hi = hover && !drag && mode !== 'run' ? hitMag(hover) : -1;
+  mags.forEach((m, i) => {
+    if (drag && drag.i === i && drag.removing) return;
+    drawMagnet(m, false, 1, i === hi);
+  });
+  if (drag && drag.removing) {
+    const m = mags[drag.i];
+    drawMagnet({ x: Math.max(0, Math.min(W, drag.px)), y: Math.max(0, Math.min(H, drag.py)), p: m.p }, false, .35, false);
+  }
+
+  // placement cursor
+  if (hover && !drag && mode !== 'run' && hi < 0 && $('win').hidden && $('select').hidden) {
+    const ok = mags.length < L.inv && canPlace(L, mags, hover.x, hover.y, -1);
+    ctx.setLineDash([3, 3]); ctx.lineWidth = 1.5; ctx.strokeStyle = ok ? C.ink : C['ink-2'];
+    ctx.globalAlpha = ok ? .7 : .35; ctx.beginPath(); ctx.arc(hover.x, hover.y, MR, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    if (ok) { ctx.fillStyle = C.north; ctx.font = `800 16px ${FD}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('N', hover.x, hover.y + 1); }
+    ctx.globalAlpha = 1;
+  }
+
+  // ball
+  if (sim) {
+    const tr = trail.slice(-90);
+    for (let i = 1; i < tr.length; i++) {
+      ctx.globalAlpha = i / tr.length * .8; ctx.strokeStyle = polC(tr[i][2]); ctx.lineWidth = 3 * i / tr.length;
+      ctx.beginPath(); ctx.moveTo(tr[i - 1][0], tr[i - 1][1]); ctx.lineTo(tr[i][0], tr[i][1]); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    drawBall(sim.x, sim.y, sim.p);
+  } else if (lastBall && lastBall.done !== 'win') {
+    drawBall(lastBall.x, lastBall.y, lastBall.p);
+  }
+
+  // flash for refused placement
+  if (flash) {
+    const k = 1 - flash.t / .35; ctx.globalAlpha = Math.max(0, k); ctx.strokeStyle = C.north; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(flash.x, flash.y, MR * (1.3 - k * .3), 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  // sparks
+  for (const s of sparks) { ctx.globalAlpha = Math.max(0, 1 - s.t / s.life); ctx.fillStyle = s.col; ctx.fillRect(s.x - 1.5, s.y - 1.5, 3, 3); }
+  ctx.globalAlpha = 1;
+}
+
+// ---------- loop ----------
+let lastTs = 0;
+function frame(ts) {
+  const dt = Math.min(.05, (ts - (lastTs || ts)) / 1000); lastTs = ts; now = ts;
+  if (mode === 'run' && sim) {
+    acc += dt; let n = 0;
+    while (acc >= DT && n < 40 && !sim.done) {
+      step(L, simMs, sim); acc -= DT; n++;
+      for (const ev of sim.events) {
+        if (ev[0] === 'bounce') sfx.bounce(ev[1]);
+        else if (ev[0] === 'star') { sfx.star(ev[1]); const st = L.stars[sim.got[sim.got.length - 1]]; burst(st.x, st.y, C.brass, 16); }
+        else if (ev[0] === 'flip') { sfx.gate(); burst(sim.x, sim.y, polC(sim.p), 12); }
+      }
+      sim.events.length = 0;
+      if (n % 2 === 0) trail.push([sim.x, sim.y, sim.p]);
+    }
+    $('tickT').textContent = 't = ' + sim.t.toFixed(2) + ' s';
+    if (sim.done) { trail.push([sim.x, sim.y, sim.p]); finish(); }
+  }
+  for (const s of sparks) { s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vx *= .92; s.vy *= .92; }
+  sparks = sparks.filter(s => s.t < s.life);
+  if (flash) { flash.t += dt; if (flash.t > .35) flash = null; }
+  if (shake) shake = Math.max(0, shake - dt * 40);
+  if (hover) {
+    const ms = (L.fixed || []).concat(mags), [bx, by] = fieldAt(hover.x, hover.y, ms);
+    $('bRead').textContent = (Math.hypot(bx, by) * 2.0e5).toFixed(1) + ' mT';
+  }
+  draw();
+  requestAnimationFrame(frame);
+}
+
+// ---------- boot ----------
+function start(data) {
+  resize();
+  const i = data && Number.isInteger(data.li) ? data.li : Math.min(save.unlocked - 1, LEVELS.length - 1);
+  loadLevel(Math.max(0, i));
+  if (data && Array.isArray(data.mags)) { mags = data.mags; onChange(); }
+  requestAnimationFrame(frame);
+}
+window.claude?.hot?.snapshot?.(() => ({ li, mags }));
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => {});
+})();
+
+</script>
+
+</body></html>

@@ -1,0 +1,632 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Origami fold studio</title>
+<meta name="description" content="An origami simulator for folding a sheet of paper in 3D. Drag corners and edges to fold, reverse-fold flaps, open creases to any angle, and replay the steps. It also simulates crease patterns with physics, checks flat-foldability, and turns an uploaded 3D model (OBJ, STL, GLB, PLY) into a printable fold pattern. Indigo stage with vermilion paper. Similar to Origami Simulator, Oriedita and Pepakura.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141b36);--ink:light-dark(#15193a,#eef0ff);--soft:light-dark(#555b7e,#b3bae0);--line:light-dark(#d5d8e8,#36406d);--fill:light-dark(#eef0f9,#222b52);--stage:#24377a;--red:#d2331f;--btn:light-dark(#24377a,#dfe4ff);--btnink:light-dark(#fff,#141b36);--M:light-dark(#d2331f,#ff8370);--V:light-dark(#2350c4,#8fb0ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Zen Kaku Gothic New","Hiragino Sans",system-ui,sans-serif;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr)}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:3px solid #ffb84d;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{background:var(--red);color:#fff;display:flex;align-items:center;gap:8px 24px;padding:0 16px;flex-wrap:wrap}
+h1{font-size:20px;font-weight:900;line-height:1.1;margin:10px 0}
+nav{display:flex;gap:2px;overflow-x:auto}nav button{flex:none;background:none;border:0;color:#fff;padding:10px 14px;min-height:46px;white-space:nowrap;font-weight:500;border-bottom:4px solid transparent}
+nav button[aria-selected=true]{background:#fff;color:#b22414;font-weight:700}
+#app{display:grid;grid-template-columns:minmax(0,1fr) 350px;min-height:0}
+#stage{position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto;background:var(--stage);min-height:0;overflow:hidden;color:#fff;touch-action:none}
+#gl{position:relative;min-height:0}#gl canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#hint{position:absolute;left:16px;top:12px;right:16px;max-width:560px;pointer-events:none;font-size:16px;}
+#hint b{display:block;font-size:20px;line-height:1.2;font-weight:700}
+#toast{position:absolute;left:16px;bottom:16px;max-width:min(440px,calc(100% - 32px));background:#fff;color:#8c1a0c;padding:10px 14px;border-radius:4px;font-weight:500}
+#bar{background:#182658;display:flex;flex-direction:column}
+.row{display:flex;gap:6px;align-items:center;padding:8px 12px;flex-wrap:wrap}
+#bar button{background:#2f4591;color:#fff;border:0;border-radius:4px;min-height:44px;padding:0 13px;white-space:nowrap}#bar button:hover{background:#3d56ad}#bar button[aria-pressed=true]{background:#fff;color:#182658;font-weight:700}#bar button:disabled{opacity:.4}
+#bar input{flex:1 1 60px;accent-color:#ff8a75;min-height:44px}#bar output{min-width:4.6em;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}.sp{flex:1}
+</style>
+<header><h1>Origami fold studio</h1><nav role="tablist" id="tabs"><button role="tab" data-t="hand" aria-selected="true">Fold by hand</button><button role="tab" data-t="cp" aria-selected="false">Crease pattern</button><button role="tab" data-t="model" aria-selected="false">3D model to paper</button><button role="tab" data-t="guide" aria-selected="false">The research</button></nav></header>
+<main id="app"><section id="stage" aria-label="3D view"><div id="gl"><div id="hint"><b></b><span></span></div><div id="toast" role="status" hidden></div></div>
+<div id="bar"><div class="row" id="tools"><button data-tool="drag" aria-pressed="true">Drag fold</button><button data-tool="line" aria-pressed="false">Draw line</button><button data-tool="hinge" aria-pressed="false">Open or close crease</button><span class="sp"></span><button data-view="front">Front</button><button data-view="back">Back</button><button data-view="iso">Angle</button></div>
+<div class="row"><button id="undo">Undo</button><button id="redo">Redo</button><button id="play">Play</button><input type="range" id="time" min="0" max="1" step="1" aria-label="Step"><output id="timeo"></output></div></div></section>
+<style>
+#side{overflow-y:auto;background:var(--bg);border-left:1px solid var(--line);padding:4px 16px 28px}
+#side h2{font-size:17px;font-weight:700;margin:20px 0 8px;line-height:1.2}#side p{margin:6px 0;color:var(--soft);font-size:15px}
+.seg,.btns{display:flex;flex-wrap:wrap;gap:6px}.seg button,.btns button,.btns label.f{background:var(--fill);border:1px solid var(--line);border-radius:4px;min-height:44px;padding:6px 12px;font-size:15px;line-height:1.2;display:inline-flex;align-items:center;cursor:pointer}
+.seg button[aria-pressed=true],.btns button.go,.btns label.f.go{background:var(--btn);color:var(--btnink);border-color:var(--btn);font-weight:700}.btns button:hover,.btns label.f:hover{border-color:var(--ink)}
+.btns label.f:focus-within{outline:3px solid #ffb84d}.btns input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+.ctl{display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:center;margin:8px 0}.ctl label{font-size:15px;font-weight:500}.deg{display:flex;align-items:center;gap:4px;font-size:15px}.deg input{width:5.2em;min-height:40px;font-size:16px;text-align:right;background:var(--fill);border:1px solid var(--line);border-radius:4px;padding:4px 8px}.ctl output{font-size:15px;font-variant-numeric:tabular-nums}.ctl input[type=range]{grid-column:1/-1;width:100%;min-height:36px;accent-color:var(--red)}
+select,.num{width:100%;min-height:44px;background:var(--fill);border:1px solid var(--line);border-radius:4px;padding:6px 10px;font-size:16px}.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.two label{font-size:15px;font-weight:500}
+.sw{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sw button{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);padding:0}.sw button[aria-pressed=true]{border:4px solid var(--ink)}.sw input{width:52px;height:44px;padding:2px;border:1px solid var(--line);border-radius:4px;background:none}
+.paper{width:100%;display:block;background:#fff;border:1px solid var(--line)}.key{display:flex;gap:4px 14px;flex-wrap:wrap;font-size:14px;margin:6px 0}.key i{display:inline-block;width:22px;border-top:3px solid;vertical-align:middle;margin-right:5px}
+.ck{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px}.ck input{width:20px;height:20px;accent-color:var(--red)}.stat{font-size:15px;margin:8px 0}.stat b{font-size:24px;font-weight:900;margin-right:4px}
+#pages{display:grid;gap:10px}#guide{overflow-y:auto;grid-column:1/-1;display:none}
+body[data-mode=guide] #guide{display:block}body[data-mode=guide] #stage,body[data-mode=guide] #side{display:none}
+@media(max-width:820px){#app{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,58%) minmax(0,42%)}body[data-mode=guide] #app{grid-template-rows:minmax(0,1fr)}#side{border-left:0}h1{display:none}header{padding:0 4px}#tools{flex-wrap:nowrap;overflow-x:auto}#tools button{flex:none}.row{padding:5px 8px}#hint b{font-size:17px}#hint span{font-size:14px}}
+</style>
+<aside id="side">
+<div data-p="hand">
+<h2>Start from</h2><div class="two"><label>Model<select id="preset"></select></label><label>New sheet<select id="sheet"><option value="">Choose</option><option value="square">Square</option><option value="diamond">Square, turned 45°</option><option value="letter">US Letter</option><option value="a4">A4</option><option value="hexagon">Hexagon</option><option value="strip">Strip</option></select></label></div>
+<h2>This fold</h2><p id="adj">These apply to your next fold. Change them right after a fold to adjust it.</p>
+<div class="seg" id="place"><button data-v="front" aria-pressed="true">Toward me</button><button data-v="behind" aria-pressed="false">Away</button><button data-v="in" aria-pressed="false">Inside reverse</button><button data-v="out" aria-pressed="false">Outside reverse</button><button data-v="crease" aria-pressed="false">Crease only</button></div>
+<div class="ctl"><label for="ang" id="angl">Fold angle</label><span class="deg"><input type="number" id="ango" min="5" max="180" step="1" value="180" aria-label="Angle in degrees">°</span><input type="range" id="ang" min="5" max="180" value="180" step="1"></div>
+<div class="seg" id="layers"><button data-v="flap" aria-pressed="true">One flap</button><button data-v="all" aria-pressed="false">All layers</button><button id="swap">Fold other side</button></div>
+<label class="ck"><input type="checkbox" id="snap" checked>Snap to corners, midpoints and edges</label>
+<h2>Crease pattern so far</h2><canvas class="paper" id="cpv" aria-label="Crease pattern of the current model"></canvas>
+<div class="key"><span style="color:var(--M)"><i></i>Mountain</span><span style="color:var(--V)"><i></i>Valley</span><span><i style="opacity:.35"></i>Unfolded</span></div><p id="cps"></p>
+<h2>Paper</h2><div class="sw" id="cols"></div>
+<h2>Save and open</h2><div class="btns"><button class="go" data-x="hand-json">Save project</button><label class="f">Open project<input type="file" id="openp" accept=".json"></label><button data-x="hand-svg">Pattern SVG</button><button data-x="hand-fold">Pattern FOLD</button><button data-x="stl">Folded STL</button><button data-x="png">Picture</button><button id="tosim">Send to physics</button></div>
+</div>
+<div data-p="cp" hidden>
+<h2>Pattern</h2><div class="two"><label>Library<select id="pat"></select></label><label>Grid<select id="grid"><option>4</option><option selected>8</option><option>12</option><option>16</option><option>24</option><option>32</option></select></label></div>
+<div class="btns" style="margin-top:8px"><label class="f">Open FOLD, SVG or CP<input type="file" id="openc" accept=".fold,.json,.svg,.cp,.txt"></label></div>
+<h2>Fold</h2><div class="ctl"><label for="pct">Amount folded</label><output id="pcto"></output><input type="range" id="pct" min="-100" max="100" value="60"></div>
+<div class="ctl"><label for="stiff">Crease stiffness</label><output id="stiffo"></output><input type="range" id="stiff" min="1" max="30" value="7"></div>
+<div class="ctl"><label for="face">Panel stiffness</label><output id="faceo"></output><input type="range" id="face" min="1" max="60" value="7"></div>
+<label class="ck"><input type="checkbox" id="strain">Colour the paper by stretch</label><p class="stat" id="simst"></p>
+<h2>Edit creases</h2><div class="seg" id="pen"><button data-v="M" aria-pressed="true">Mountain</button><button data-v="V" aria-pressed="false">Valley</button><button data-v="F" aria-pressed="false">Flat</button><button data-v="B" aria-pressed="false">Cut or edge</button><button data-v="flip" aria-pressed="false">Switch M/V</button><button data-v="del" aria-pressed="false">Erase</button></div>
+<div class="two" style="margin:8px 0"><label>Snap<select id="csnap"><option value="grid">Grid and points</option><option value="ang">22.5° lines</option></select></label><label>Mirror<select id="mir"><option value="">Off</option><option value="x">Left and right</option><option value="4">Four ways</option><option value="d">Across diagonal</option></select></label></div>
+<canvas class="paper" id="ed" style="touch-action:none;cursor:crosshair" aria-label="Crease pattern editor. Drag to draw a crease."></canvas>
+<p id="chk"></p><div class="btns"><button id="cundo">Undo edit</button><button class="go" id="tohand">Fold flat, then continue by hand</button></div>
+<h2>Export</h2><div class="btns"><button data-x="cp-fold">FOLD</button><button data-x="cp-svg">SVG</button><button data-x="cp-cp">CP</button><button data-x="stl">Folded STL</button><button data-x="png">Picture</button></div>
+</div>
+<div data-p="model" hidden>
+<h2>3D model</h2><div class="btns"><label class="f go">Upload OBJ, STL, GLB or PLY<input type="file" id="openm" accept=".obj,.stl,.glb,.gltf,.ply"></label></div><p id="mname"></p><div class="seg" id="samples"></div>
+<div class="ctl"><label for="faces">Detail (triangles)</label><output id="faceso"></output><input type="range" id="faces" min="12" max="600" step="4" value="120"></div>
+<div class="ctl"><label for="size">Longest side when built</label><output id="sizeo"></output><input type="range" id="size" min="40" max="600" step="5" value="150"></div>
+<div class="two"><label>Page<select id="pgs"><option value="215.9x279.4">US Letter</option><option value="210x297">A4</option><option value="297x420">A3</option><option value="279.4x431.8">Tabloid</option></select></label><label>Tab width<select id="tabw"><option value="4">4 mm</option><option value="6" selected>6 mm</option><option value="9">9 mm</option></select></label></div>
+<label class="ck"><input type="checkbox" id="mirr">Print on the inside, so lines are hidden</label>
+<h2>Assemble</h2><div class="ctl"><label for="net">Folded up</label><output id="neto"></output><input type="range" id="net" min="0" max="100" value="80"></div>
+<p class="stat" id="mst"></p><p id="mnote"></p>
+<div class="btns"><button class="go" data-x="m-pdf">Download PDF</button><button data-x="m-svg">This page as SVG</button><button data-x="m-stl">Low-poly STL</button><button data-x="png">Picture</button></div>
+<h2>Printed pages</h2><div class="btns" style="margin-bottom:8px"><button id="pp">Previous</button><button id="pn">Next</button><output id="po" style="align-self:center"></output></div><canvas class="paper" id="pgv" aria-label="Printable page preview"></canvas>
+</div>
+</aside>
+<style>
+#guide .w{max-width:1120px;margin:auto;padding:32px 20px 64px}#guide h2{font-size:clamp(28px,4vw,40px);line-height:1.08;font-weight:900;margin:0 0 12px;max-width:24ch}#guide h3{font-size:22px;font-weight:700;margin:44px 0 6px}#guide p{max-width:68ch;margin:8px 0}
+#guide a{color:var(--V)}dl{margin:12px 0;border-top:2px solid var(--ink)}dl div{display:grid;grid-template-columns:220px minmax(0,1fr) minmax(0,1fr);gap:4px 24px;padding:12px 0;border-bottom:1px solid var(--line)}dt{font-weight:700}dd{margin:0}dd+dd{color:var(--soft)}
+@media(max-width:820px){dl div{grid-template-columns:minmax(0,1fr)}}
+</style>
+<article id="guide"><div class="w"><h2>We found no one program that does all of this, so the studio combines four ideas</h2>
+<p>Origami software splits into four families: tools that fold a sheet step by step, tools that fold a whole crease pattern with physics, tools that help you draw patterns, and tools that start from a 3D shape. Each tab here takes the working idea of one family. The left column below says what the original does, the right says what this studio took from it.</p>
+<h3>Simulating a fold</h3><dl id="g1"></dl><h3>Drawing and checking patterns</h3><dl id="g2"></dl><h3>From a 3D model to paper</h3><dl id="g3"></dl>
+<h3>One uncut sheet, or cut and glue?</h3><p>There are two ways to get paper from a 3D model. Origamizer keeps the sheet whole and hides the spare paper in tucks. Its authors describe the released software as a heuristic that sometimes fails, and their bunny example ends up showing about 22% of the paper. Papercraft tools cut the surface into pieces that fold up and glue together, which works for almost any mesh and prints at a known size.</p><p>The 3D model tab uses the second method. If you need a single uncut sheet, export the low-poly STL, convert it to OBJ and take it to Origamizer.</p>
+<h3>What this studio cannot do</h3><p>Hand folding treats paper as rigid panels with no thickness. Squash, petal and sink folds are not single moves: petal folds can be built from reverse folds, as the crane shows, and the others can be drawn as a pattern and folded flat all at once. Curved creases and wet folding are not modelled. The physics view does not stop paper from passing through itself.</p></div></article></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+/* ---------- folding engine: exact rigid folding of a sheet, with layer order ---------- */
+const V3={add:(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul:(a,s)=>[a[0]*s,a[1]*s,a[2]*s],dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],len:a=>Math.hypot(a[0],a[1],a[2]),norm:a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return[a[0]/l,a[1]/l,a[2]/l]}};
+const Fold=(()=>{
+const EPS=1e-6,{add,sub,mul,dot,cross,len,norm}=V3,RAD=Math.PI/180;
+const I3=[1,0,0,0,1,0,0,0,1];
+const app=(R,x)=>[R[0]*x[0]+R[1]*x[1]+R[2]*x[2],R[3]*x[0]+R[4]*x[1]+R[5]*x[2],R[6]*x[0]+R[7]*x[1]+R[8]*x[2]];
+const mm=(A,B)=>{const C=[];for(let i=0;i<3;i++)for(let j=0;j<3;j++)C.push(A[i*3]*B[j]+A[i*3+1]*B[j+3]+A[i*3+2]*B[j+6]);return C};
+function rot(u,a){const c=Math.cos(a),s=Math.sin(a),k=1-c,[x,y,z]=u;return[c+x*x*k,x*y*k-z*s,x*z*k+y*s,y*x*k+z*s,c+y*y*k,y*z*k-x*s,z*x*k-y*s,z*y*k+x*s,c+z*z*k]}
+const pos=(S,f,i)=>{const p=S.V[i],R=f.R;return[R[0]*p[0]+R[1]*p[1]+f.t[0],R[3]*p[0]+R[4]*p[1]+f.t[1],R[6]*p[0]+R[7]*p[1]+f.t[2]]};
+const at=(f,p)=>[f.R[0]*p[0]+f.R[1]*p[1]+f.t[0],f.R[3]*p[0]+f.R[4]*p[1]+f.t[1],f.R[6]*p[0]+f.R[7]*p[1]+f.t[2]];
+const nrm=f=>[f.R[2],f.R[5],f.R[8]];
+const toPaper=(f,X)=>{const d=sub(X,f.t),R=f.R;return[R[0]*d[0]+R[3]*d[1]+R[6]*d[2],R[1]*d[0]+R[4]*d[1]+R[7]*d[2]]};
+const clone=S=>({V:S.V.map(p=>p.slice()),F:S.F.map(f=>({v:f.v.slice(),R:f.R.slice(),t:f.t.slice(),z:f.z,off:f.off&&f.off.slice()}))});
+const off=f=>f.off||[f.R[2]*f.z,f.R[5]*f.z,f.R[8]*f.z];
+function spin(S,ids,p,R){if(!ids.length)return;let c=[0,0,0];for(const i of ids)c=add(c,off(S.F[i]));c=mul(c,1/ids.length);for(const i of ids){const f=S.F[i];f.off=add(c,app(R,sub(off(f),c)));rotate(f,p,R)}}
+const sheet=poly=>({V:poly.map(p=>p.slice()),F:[{v:poly.map((_,i)=>i),R:I3.slice(),t:[0,0,0],z:0}]});
+const square=(w=1,h=1)=>sheet([[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]]);
+const key=(a,b)=>a<b?a+'_'+b:b+'_'+a;
+function edges(S){const m=new Map;S.F.forEach((f,fi)=>f.v.forEach((a,k)=>{const b=f.v[(k+1)%f.v.length],q=key(a,b);let e=m.get(q);if(!e)m.set(q,e={a,b,f:[]});e.f.push(fi)}));return m}
+function rotate(f,p,R){f.R=mm(R,f.R);f.t=add(app(R,sub(f.t,p)),p)}
+const basis=n=>{const a=Math.abs(n[0])<.8?[1,0,0]:[0,1,0],u=norm(cross(a,n));return[u,cross(n,u)]};
+function flat(S,f,B){return f.v.map(i=>{const p=pos(S,f,i);return[dot(p,B[0]),dot(p,B[1])]})}
+function overlap(P,Q,e=1e-5){ // convex polygons share interior
+  for(const[A,B]of[[P,Q],[Q,P]])for(let i=0;i<A.length;i++){const a=A[i],b=A[(i+1)%A.length];let nx=b[1]-a[1],ny=a[0]-b[0];const l=Math.hypot(nx,ny);if(l<1e-9)continue;nx/=l;ny/=l;
+    let a0=1/0,a1=-1/0,b0=1/0,b1=-1/0;for(const p of A){const d=p[0]*nx+p[1]*ny;a0=Math.min(a0,d);a1=Math.max(a1,d)}for(const p of B){const d=p[0]*nx+p[1]*ny;b0=Math.min(b0,d);b1=Math.max(b1,d)}
+    if(a1<=b0+e||b1<=a0+e)return false}
+  return true}
+function clip(P,g){const o=[];for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],x=g(a),y=g(b);if(x>=0)o.push(a);if(x*y<0){const t=x/(x-y);o.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])}}return o}
+function segCross(P,a,b){ // open segment ab passes through interior of convex P
+  let t0=0,t1=1;const d=[b[0]-a[0],b[1]-a[1]],L=Math.hypot(d[0],d[1]);let ar=0;for(let i=0;i<P.length;i++){const p=P[i],q=P[(i+1)%P.length];ar+=p[0]*q[1]-p[1]*q[0]}const s=Math.sign(ar);
+  for(let i=0;i<P.length;i++){const p=P[i],q=P[(i+1)%P.length],l=Math.hypot(q[0]-p[0],q[1]-p[1]);if(l<1e-9)continue;const nx=-(q[1]-p[1])/l*s,ny=(q[0]-p[0])/l*s,c0=(a[0]-p[0])*nx+(a[1]-p[1])*ny-1e-5,dd=d[0]*nx+d[1]*ny;
+    if(Math.abs(dd)<1e-9){if(c0<=0)return false;continue}const t=-c0/dd;if(dd>0)t0=Math.max(t0,t);else t1=Math.min(t1,t);if(t1<=t0)return false}
+  return(t1-t0)*L>1e-5}
+/* stack geometry shared by the layer checks */
+function stackInfo(S,ids,n){const B=basis(n),poly=new Map;for(const i of ids)poly.set(i,flat(S,S.F[i],B));const In=new Set(ids),J=[];
+  for(const e of edges(S).values()){if(e.f.length!==2||!In.has(e.f[0])||!In.has(e.f[1]))continue;const[A,Bf]=e.f,pa=pos(S,S.F[A],e.a),pb=pos(S,S.F[A],e.b);const a=[dot(pa,B[0]),dot(pa,B[1])],b=[dot(pb,B[0]),dot(pb,B[1])],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<1e-7)continue;const u=[(b[0]-a[0])/l,(b[1]-a[1])/l];
+    const sd=P=>{let s=0;for(const p of P)s+=u[0]*(p[1]-a[1])-u[1]*(p[0]-a[0]);return Math.sign(s)};J.push({A,B:Bf,a,b,l,u,sa:sd(poly.get(A)),sb:sd(poly.get(Bf))})}
+  for(const j of J){j.folded=j.sa===j.sb;if(j.folded)j.x=ids.filter(c=>c!==j.A&&c!==j.B&&segCross(poly.get(c),j.a,j.b))}
+  const P=[];for(let x=0;x<J.length;x++)for(let y=x+1;y<J.length;y++){const p=J[x],q=J[y];if(Math.abs(p.u[0]*q.u[1]-p.u[1]*q.u[0])>1e-5)continue;const dn=w=>Math.abs(p.u[0]*(w[1]-p.a[1])-p.u[1]*(w[0]-p.a[0]));if(dn(q.a)>1e-5||dn(q.b)>1e-5)continue;const pr=w=>(w[0]-p.a[0])*p.u[0]+(w[1]-p.a[1])*p.u[1],s=pr(q.a),t=pr(q.b);if(Math.min(p.l,Math.max(s,t))-Math.max(0,Math.min(s,t))<1e-5)continue;
+    const sg=p.u[0]*q.u[0]+p.u[1]*q.u[1]>0?1:-1;P.push([p,q,sg])}
+  return{J,P,poly}}
+function valid(info,ord){const r=new Map(ord.map((x,i)=>[x,i]));
+  const bt=(c,a,b)=>{const x=r.get(a),y=r.get(b),z=r.get(c);return z>Math.min(x,y)&&z<Math.max(x,y)};
+  for(const j of info.J)if(j.folded)for(const c of j.x)if(bt(c,j.A,j.B))return false;
+  for(const[p,q,sg]of info.P){
+    if(p.folded&&q.folded){if(p.sa===q.sa*sg&&bt(q.A,p.A,p.B)!==bt(q.B,p.A,p.B))return false}
+    else if(p.folded||q.folded){const[t,f]=p.folded?[p,q]:[q,p],s=t===p?1:sg,s2=f===p?1:sg;const c=f.sa*s2===t.sa*s?f.A:f.B;if(bt(c,t.A,t.B))return false}
+    else{const same=p.sa===q.sa*sg,c=same?q.A:q.B,d=same?q.B:q.A;if((r.get(p.A)<r.get(c))!==(r.get(p.B)<r.get(d)))return false}}
+  return true}
+function setHeights(S,ord,n,poly){const h=[];let mx=0;for(let i=0;i<ord.length;i++){let v=0;for(let j=0;j<i;j++)if(h[j]+1>v&&overlap(poly.get(ord[i]),poly.get(ord[j])))v=h[j]+1;h.push(v);mx=Math.max(mx,v)}
+  ord.forEach((id,i)=>{const f=S.F[id];delete f.off;f.z=(h[i]-mx/2)*Math.sign(dot(nrm(f),n))})}
+const height=(f,n)=>f.z*Math.sign(dot(nrm(f),n));
+const coplanar=(f,n,c)=>Math.abs(dot(nrm(f),n))>1-1e-7&&Math.abs(dot(f.t,n)-c)<1e-5;
+/* cut faces "ids" along the line through p (dir d), m points to the moving side */
+function cut(S,ids,p,m){const split=new Map,res=new Map;const side=(f,i)=>dot(sub(pos(S,f,i),p),m);
+  for(const id of ids){const f=S.F[id],s=f.v.map(i=>{const x=side(f,i);return Math.abs(x)<EPS*5?0:x});if(!(Math.min(...s)<0&&Math.max(...s)>0))continue;
+    const A=[],B=[];f.v.forEach((a,k)=>{const b=f.v[(k+1)%f.v.length],x=s[k],y=s[(k+1)%s.length];if(x>=0)A.push(a);if(x<=0)B.push(a);
+      if(x*y<0){const q=key(a,b);let w=split.get(q);if(w==null){const t=x/(x-y),P=S.V[a],Q=S.V[b];w=S.V.length;S.V.push([P[0]+(Q[0]-P[0])*t,P[1]+(Q[1]-P[1])*t]);split.set(q,w)}A.push(w);B.push(w)}});
+    res.set(id,[A,B])}
+  const out=new Map;for(const[id,[A,B]]of res){S.F[id].v=A;S.F.push({...S.F[id],R:S.F[id].R.slice(),t:S.F[id].t.slice(),off:S.F[id].off&&S.F[id].off.slice(),v:B});out.set(id,S.F.length-1)}
+  if(split.size)for(const f of S.F){const v=[];f.v.forEach((a,k)=>{v.push(a);const w=split.get(key(a,f.v[(k+1)%f.v.length]));if(w!=null)v.push(w)});f.v=v}
+  return out}
+const fail=m=>{const e=new Error(m);e.fold=true;throw e};
+function faceAt(S,g){let b=-1,bd=-1;S.F.forEach((f,i)=>{let d=1/0;f.v.forEach((a,k)=>{const p=S.V[a],q=S.V[f.v[(k+1)%f.v.length]],l=Math.hypot(q[0]-p[0],q[1]-p[1]);d=Math.min(d,((q[0]-p[0])*(g[1]-p[1])-(q[1]-p[1])*(g[0]-p[0]))/l)});if(d>bd){bd=d;b=i}});return b}
+/* pick the order of a stack after a move */
+function arrange(S,n,c,fixed,moving,cands,msg){const all=[...fixed,...moving],info=stackInfo(S,all,n);for(const o of cands)if(valid(info,o)){setHeights(S,o,n,info.poly);return o}
+  if(msg)fail(msg);setHeights(S,cands[0],n,info.poly);return null}
+function settle(S,moved,p,u,ang,skip){ // moved faces that landed on still ones
+  const done=new Set(skip);let clean=true;for(const id of moved){if(done.has(id))continue;const n=nrm(S.F[id]),c=dot(S.F[id].t,n),g=S.F.map((f,i)=>i).filter(i=>!done.has(i)&&coplanar(S.F[i],n,c)),mv=g.filter(i=>moved.has(i)),fx=g.filter(i=>!moved.has(i));g.forEach(i=>done.add(i));if(!fx.length)continue;
+    const so=a=>a.sort((x,y)=>height(S.F[x],n)-height(S.F[y],n));so(mv);so(fx);
+    const f=S.F[id],cen=mul(f.v.reduce((a,i)=>add(a,pos(S,f,i)),[0,0,0]),1/f.v.length),bk=add(app(rot(u,-Math.sign(ang)*.03),sub(cen,p)),p),up=dot(bk,n)-c>0;const cs=[];
+    for(let k=fx.length;k>=0;k--)cs.push([...fx.slice(0,k),...mv,...fx.slice(k)]);if(!up)cs.reverse();if(!arrange(S,n,c,fx,mv,cs))clean=false}
+  return clean}
+/* the main fold. op: {g:[paper x,y], p, m, n, ang, place:'front|behind|in|out', layers:'flap|all', crease} */
+function fold(S0,op){const S=clone(S0),n=norm(op.n),m=norm(sub(op.m,mul(n,dot(op.m,n)))),p=op.p,u=cross(m,n),g=op.face??faceAt(S,op.g),c=dot(p,n),ang=op.crease?0:(op.ang??180);
+  if(!coplanar(S.F[g],n,dot(S.F[g].t,n)))fail('Pick a point on the paper first.');
+  const sd=(f,i)=>{const x=dot(sub(pos(S,f,i),p),m);return Math.abs(x)<EPS*5?0:x},onAxis=X=>{const d=sub(X,p);return len(sub(d,mul(u,dot(d,u))))<1e-5};
+  const st=S.F.map((f,i)=>i).filter(i=>coplanar(S.F[i],n,c)),In=new Set(st),mx=new Map(st.map(i=>[i,Math.max(...S.F[i].v.map(k=>sd(S.F[i],k)))]));
+  if(!(mx.get(g)>0))fail('That line does not cross the flap you picked.');
+  const E=edges(S),nb=S.F.map(()=>[]);for(const e of E.values())if(e.f.length===2){nb[e.f[0]].push([e.f[1],e]);nb[e.f[1]].push([e.f[0],e])}
+  const sel=new Set,att=new Set,q=[];const put=i=>{if(!sel.has(i)&&!att.has(i)){(In.has(i)?sel:att).add(i);q.push(i)}};
+  const spread=()=>{while(q.length){const i=q.pop(),f=S.F[i];for(const[j,e]of nb[i]){
+      if(In.has(i)){const a=sd(f,e.a),b=sd(f,e.b);if(Math.max(a,b)<=0)continue;if(!In.has(j)){if(Math.min(a,b)<0)fail('The paper would tear there: another panel stands across that line. Open it flat first, or choose a different line.');put(j)}else put(j)}
+      else{const a=pos(S,f,e.a),b=pos(S,f,e.b);if(onAxis(a)&&onAxis(b))continue;if(In.has(j)&&Math.max(sd(S.F[j],e.a),sd(S.F[j],e.b))<=0)fail('The paper would tear there: that part is held on both sides of the line.');put(j)}}}};
+  put(g);if(op.layers==='all')st.forEach(i=>{if(mx.get(i)>0)put(i)});spread();
+  const place=op.place||'front',B=basis(n),half=i=>clip(flat(S,S.F[i],B),w=>dot(add(mul(B[0],w[0]),add(mul(B[1],w[1]),mul(n,c))),m)-dot(p,m));
+  if(!op.crease&&(place==='front'||place==='behind')){const s=place==='front'?1:-1;for(let again=true;again;){again=false;const hs=[...sel].map(i=>[half(i),height(S.F[i],n)]);for(const j of st)if(!sel.has(j)&&mx.get(j)>0){const P=half(j),h=height(S.F[j],n);if(hs.some(([Q,k])=>(h-k)*s>0&&overlap(P,Q))){put(j);again=true}}spread()}}
+  const out=cut(S,[...sel],p,m),moved=new Set([...sel,...att]),partner=new Map(out);
+  const creased=out.size>0;
+  if(op.crease){if(!creased)fail('There is already a crease there.');return{S,moved:new Set,p,u,ang:0}}
+  const rev=place==='in'||place==='out',a=rev?180:ang*(place==='behind'?-1:1);
+  if(rev&&att.size)fail('Reverse folds need the flap to be lying flat.');
+  const hO=new Map([...st,...out.values()].map(i=>[i,height(S.F[i],n)]));
+  const R=rot(u,a*RAD);spin(S,[...moved],p,R);
+  if(Math.abs(Math.abs(a)-180)<1e-6){const so=x=>x.sort((i,j)=>hO.get(i)-hO.get(j));const M=so([...sel]),X=so([...st.filter(i=>!sel.has(i)),...out.values()]),r=x=>x.slice().reverse();let cs=[];
+    if(place==='front')cs=[[...X,...r(M)]];else if(place==='behind')cs=[[...r(M),...X]];
+    else{const L=M.length,seen=[],ks=[L/2,...Array.from({length:L-1},(_,i)=>i+1)].filter(k=>Number.isInteger(k)&&k>0&&!seen.includes(k)&&seen.push(k));
+      const near=i=>{const w=partner.get(M[i]);return w==null?X.length>>1:X.indexOf(w)};const ps=c0=>Array.from({length:X.length+1},(_,i)=>i).sort((x,y)=>Math.abs(x-c0)-Math.abs(y-c0));
+      if(place==='in'){for(const k of ks)for(const q of ps(near(k-1)+1))cs.push([...X.slice(0,q),...r(M.slice(0,k)),...r(M.slice(k)),...X.slice(q)]);
+        if(X.length)for(const q of ps(near(0)))if(q>0&&q<X.length)cs.push([...X.slice(0,q),...r(M),...X.slice(q)])}
+      else for(const k of ks)for(const q of ps(near(0)))for(const w of ps(near(L-1)+1))if(w>q&&cs.length<4000)cs.push([...X.slice(0,q),...r(M.slice(0,k)),...X.slice(q,w),...r(M.slice(k)),...X.slice(w)])}
+    if(!cs.length)fail('A reverse fold needs at least two layers.');
+    arrange(S,n,c,X,M,cs,rev?`That flap cannot be reversed ${place==='in'?'inside':'outside'} along this line without the paper passing through itself.`:'Other layers are in the way of that fold.');
+    settle(S,moved,p,u,a,[...X,...M])}
+  else settle(S,moved,p,u,a,[]);
+  return{S,moved,p,u,ang:a,rev,out}}
+/* swing one side of an existing crease. op:{hinge:[[x,y],[x,y]] paper points of crease, g: paper point on moving side, ang: delta} */
+function hinge(S0,op){const S=clone(S0),g=op.face??faceAt(S,op.g),f=S.F[g],[A,B]=op.hinge,p=at(f,A),u=norm(sub(at(f,B),p)),onAxis=X=>{const d=sub(X,p);return len(sub(d,mul(u,dot(d,u))))<1e-5};
+  const E=edges(S),nb=S.F.map(()=>[]),block=new Set;for(const e of E.values())if(e.f.length===2){if(onAxis(pos(S,S.F[e.f[0]],e.a))&&onAxis(pos(S,S.F[e.f[0]],e.b))){block.add(e);continue}nb[e.f[0]].push(e.f[1]);nb[e.f[1]].push(e.f[0])}
+  const moved=new Set([g]),q=[g];while(q.length)for(const j of nb[q.pop()])if(!moved.has(j)){moved.add(j);q.push(j)}
+  // layers stacked on the flap and hinged on the same line move with it
+  const comp=new Int32Array(S.F.length).fill(-1),cs=[];S.F.forEach((_,i)=>{if(comp[i]>=0)return;const c=[i],w=[i];comp[i]=cs.length;while(w.length)for(const j of nb[w.pop()])if(comp[j]<0){comp[j]=cs.length;c.push(j);w.push(j)}cs.push(c)});
+  const fixed=new Set;for(const e of block)if(moved.has(e.f[0])!==moved.has(e.f[1])&&dist(S,e,A,B))fixed.add(comp[moved.has(e.f[0])?e.f[1]:e.f[0]]);
+  const n0=nrm(f),side=norm(cross(n0,u)),sg=Math.sign(dot(sub(mul(f.v.reduce((x,k)=>add(x,pos(S,f,k)),[0,0,0]),1/f.v.length),p),side))||1,Bs=basis(n0);
+  for(let ch=true;ch;){ch=false;for(let ci=0;ci<cs.length;ci++){const c=cs[ci];if(moved.has(c[0])||fixed.has(ci))continue;
+    if(!c.every(i=>S.F[i].v.every(k=>dot(sub(pos(S,S.F[i],k),p),side)*sg>-1e-6)))continue;
+    if(c.some(i=>{const h=S.F[i];if(!coplanar(h,n0,dot(f.t,n0)))return false;const P=flat(S,h,Bs);return[...moved].some(j=>coplanar(S.F[j],n0,dot(f.t,n0))&&overlap(P,flat(S,S.F[j],Bs),1e-4))})){c.forEach(i=>moved.add(i));ch=true}}}
+  for(const e of block)if(moved.has(e.f[0])&&moved.has(e.f[1])&&dist(S,e,A,B))fail('That crease is locked: the folds around it hold it in place.');
+  const R=rot(u,op.ang*RAD);spin(S,[...moved],p,R);settle(S,moved,p,u,op.ang,[]);return{S,moved,p,u,ang:op.ang}}
+const dist=(S,e,A,B)=>{const a=S.V[e.a],b=S.V[e.b],m=[(a[0]+b[0])/2,(a[1]+b[1])/2],l=Math.hypot(B[0]-A[0],B[1]-A[1]),t=((m[0]-A[0])*(B[0]-A[0])+(m[1]-A[1])*(B[1]-A[1]))/l/l;return t>-1e-6&&t<1+1e-6&&Math.hypot(A[0]+(B[0]-A[0])*t-m[0],A[1]+(B[1]-A[1])*t-m[1])<1e-5};
+/* press the paper flat: creases near ±180 stay folded, every other crease opens to 0. the face under paper point g stays put */
+function flatten(S0,g){let ch=false;const L=toCP(S0).map(l=>{if(l.t!=='M'&&l.t!=='V')return l;if(Math.abs(Math.abs(l.ang)-180)<12){if(Math.abs(l.ang)!==180)ch=true;return{...l,ang:Math.sign(l.ang)*180}}ch=true;return{...l,t:'F',ang:0}});
+  if(!ch)fail('The paper is already flat.');const T=flatFold(planar(L)),fo=S0.F[faceAt(S0,g)],fn=T.F[faceAt(T,g)],Rt=[fn.R[0],fn.R[3],fn.R[6],fn.R[1],fn.R[4],fn.R[7],fn.R[2],fn.R[5],fn.R[8]],R=mm(fo.R,Rt),t=sub(fo.t,app(R,fn.t));
+  for(const f of T.F){f.R=mm(R,f.R);f.t=add(app(R,f.t),t)}return T}
+function sweepLimit(S,moved,p,u,dir,maxA){if(!(maxA>1e-6))return 0;const E=1e-6,MG=2e-3,TL=1e-4,ids=[...moved];
+  const mv=ids.map(i=>S.F[i].v.map(k=>sub(pos(S,S.F[i],k),p))),mvN=ids.map(i=>nrm(S.F[i]));
+  const box=P=>{const l=[1/0,1/0,1/0],h=[-1/0,-1/0,-1/0];for(const q of P)for(let k=0;k<3;k++){l[k]=Math.min(l[k],q[k]);h[k]=Math.max(h[k],q[k])}return[l,h]},bo=(A,B)=>{for(let k=0;k<3;k++)if(A[1][k]<B[0][k]-MG||B[1][k]<A[0][k]-MG)return false;return true};
+  const frame=(P,n)=>{const B=basis(n);return{P,n,c:dot(P[0],n),B,P2:P.map(q=>[dot(q,B[0]),dot(q,B[1])]),bb:box(P)}};
+  const fx=[],fid=[];S.F.forEach((f,i)=>{if(moved.has(i))return;fx.push(frame(f.v.map(k=>pos(S,f,k)),nrm(f)));fid.push(i)});
+  const at=(j,a)=>{const M=rot(u,dir*a*RAD);return frame(mv[j].map(q=>add(app(M,q),p)),app(M,mvN[j]))};
+  const in2=(P2,x,m)=>{let s=0;for(let i=0;i<P2.length;i++){const a=P2[i],b=P2[(i+1)%P2.length],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<1e-12)continue;const w=((b[0]-a[0])*(x[1]-a[1])-(b[1]-a[1])*(x[0]-a[0]))/l;if(Math.abs(w)<m)return false;const g=Math.sign(w);if(!s)s=g;else if(g!==s)return false}return true};
+  const pierce=(A,f)=>{for(let i=0;i<A.length;i++){const a=A[i],b=A[(i+1)%A.length],da=dot(a,f.n)-f.c,db=dot(b,f.n)-f.c;if(!(da>E&&db<-E||da<-E&&db>E))continue;const X=add(a,mul(sub(b,a),da/(da-db)));if(in2(f.P2,[dot(X,f.B[0]),dot(X,f.B[1])],MG))return true}return false};
+  const hit=(m,f)=>bo(m.bb,f.bb)&&(pierce(m.P,f)||pierce(f.P,m));
+  const side=(m,f)=>{let s=0;for(const q of m.P){const d=dot(q,f.n)-f.c;if(Math.abs(d)>TL){const g=Math.sign(d);if(!s)s=g;else if(g!==s)return 2}}return s};
+  const touch=(m,f)=>{if(!bo(m.bb,f.bb))return false;const near=m.P.filter(q=>Math.abs(dot(q,f.n)-f.c)<TL*20);if(!near.length)return false;if(near.length===m.P.length)return overlap(m.P.map(q=>[dot(q,f.B[0]),dot(q,f.B[1])]),f.P2,MG);return near.some(q=>in2(f.P2,[dot(q,f.B[0]),dot(q,f.B[1])],MG))};
+  const bis=(lo,hi,ok)=>{for(let k=0;k<16;k++){const m=(lo+hi)/2;if(ok(m))lo=m;else hi=m}return lo};
+  const pr=[];let c0=mv.map((_,j)=>at(j,0));for(let j=0;j<mv.length;j++)for(let k=0;k<fx.length;k++){const m=c0[j],f=fx[k];let s=side(m,f),skip=s===2&&hit(m,f);if(s===0&&touch(m,f)){const n=f.n;s=height(S.F[ids[j]],n)>height(S.F[fid[k]],n)?1:-1}pr.push({j,k,s:s===2?0:s,skip})}
+  const N=Math.ceil(maxA/2);let prev=0;for(let q=1;q<=N;q++){const a=maxA*q/N,c=mv.map((_,j)=>at(j,a));
+    for(const r of pr){if(r.skip)continue;const m=c[r.j],f=fx[r.k],s=side(m,f);
+      if(s===2){if(hit(m,f))return bis(prev,a,x=>!hit(at(r.j,x),f))}
+      else if(s){if(r.s&&s!==r.s){const x=bis(prev,a,x=>side(at(r.j,x),f)===r.s);if(touch(at(r.j,x),f)||hit(at(r.j,(x+a)/2),f))return x}r.s=s}}
+    prev=a}
+  return maxA}
+const apply=(S,op)=>op.flatten?{S:flatten(S,op.g),moved:new Set,ang:0}:op.hinge?hinge(S,op):fold(S,op);
+/* signed fold angle at an edge, valley positive */
+function edgeAngle(S,e){if(e.f.length<2)return null;let[a,b]=e.f;const A=S.F[a],B=S.F[b],k=A.v.indexOf(e.a),fw=A.v[(k+1)%A.v.length]===e.b;const pa=pos(S,A,e.a),pb=pos(S,A,e.b),d=norm(fw?sub(pb,pa):sub(pa,pb)),x=nrm(A),y=nrm(B),co=dot(x,y);
+  if(co<-1+1e-9)return-B.z>A.z?180:-180;const t=-Math.atan2(dot(cross(x,y),d),co)/RAD;return Math.abs(t)<1e-4?0:t}
+/* worst mismatch between copies of the same corner: 0 means nothing stretched or torn */
+function gap(S){const w=new Map;let g=0;for(const f of S.F)for(const i of f.v){const p=pos(S,f,i),q=w.get(i);if(q)g=Math.max(g,len(sub(p,q)));else w.set(i,p)}return g}
+function toCP(S){const L=[];for(const e of edges(S).values()){const a=S.V[e.a],b=S.V[e.b];if(e.f.length<2)L.push({a,b,t:'B',ang:0});else{const g=edgeAngle(S,e);L.push({a,b,t:g===0?'F':g>0?'V':'M',ang:g})}}return L}
+/* topmost face under a point seen from direction n, for scripted folds on flat models */
+function topAt(S,X,n){let b=-1,bh=-1/0;const B=basis(n),x=[dot(X,B[0]),dot(X,B[1])];S.F.forEach((f,i)=>{if(Math.abs(dot(nrm(f),n))<1-1e-6)return;const P=flat(S,f,B);let s=0,ok=true;for(let k=0;k<P.length;k++){const a=P[k],c=P[(k+1)%P.length],w=(c[0]-a[0])*(x[1]-a[1])-(c[1]-a[1])*(x[0]-a[0]);if(Math.abs(w)<1e-9)continue;if(!s)s=Math.sign(w);else if(Math.sign(w)!==s){ok=false;break}}if(ok){const h=dot(f.t,n)*1e4+height(f,n);if(h>bh){bh=h;b=i}}});return b}
+/* ---------- crease pattern -> planar graph ---------- */
+function planar(L){ // L: [{a,b,t,ang}]
+  const V=[],H=new Map,G=1e-5,vid=p=>{const i=Math.round(p[0]/G),j=Math.round(p[1]/G);for(let x=i-1;x<=i+1;x++)for(let y=j-1;y<=j+1;y++){const c=H.get(x+','+y);if(c!=null&&Math.hypot(V[c][0]-p[0],V[c][1]-p[1])<G)return c}V.push([p[0],p[1]]);H.set(i+','+j,V.length-1);return V.length-1};
+  const pr={B:3,M:2,V:2,F:1},cuts=L.map(()=>[0,1]);for(let i=0;i<L.length;i++){const{a,b}=L[i],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy);for(let j=i+1;j<L.length;j++){const c=L[j].a,d=L[j].b;if(Math.max(a[0],b[0])<Math.min(c[0],d[0])-G||Math.max(c[0],d[0])<Math.min(a[0],b[0])-G||Math.max(a[1],b[1])<Math.min(c[1],d[1])-G||Math.max(c[1],d[1])<Math.min(a[1],b[1])-G)continue;
+      const ex=d[0]-c[0],ey=d[1]-c[1],k=Math.hypot(ex,ey),D=dx*ey-dy*ex;if(Math.abs(D)>1e-9*l*k){const s=((c[0]-a[0])*ey-(c[1]-a[1])*ex)/D,t=((c[0]-a[0])*dy-(c[1]-a[1])*dx)/D,es=G/l,et=G/k;if(s>-es&&s<1+es&&t>-et&&t<1+et){cuts[i].push(s);cuts[j].push(t)}}
+      else if(Math.abs(dx*(c[1]-a[1])-dy*(c[0]-a[0]))/l<G){const f=(p)=>((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l/l,g=p=>((p[0]-c[0])*ex+(p[1]-c[1])*ey)/k/k;for(const s of[f(c),f(d)])if(s>0&&s<1)cuts[i].push(s);for(const t of[g(a),g(b)])if(t>0&&t<1)cuts[j].push(t)}}}
+  const E=new Map;L.forEach((s,i)=>{const c=cuts[i].map(t=>Math.min(1,Math.max(0,t))).sort((x,y)=>x-y);let p=null;for(const t of c){const q=vid([s.a[0]+(s.b[0]-s.a[0])*t,s.a[1]+(s.b[1]-s.a[1])*t]);if(p!=null&&q!==p){const k=key(p,q),o=E.get(k);if(!o||pr[s.t]>pr[o.t])E.set(k,{a:p,b:q,t:s.t,ang:s.ang??(s.t==='V'?180:s.t==='M'?-180:0)})}p=q}});
+  // drop dangling edges
+  let ed=[...E.values()];for(let ch=true;ch;){const deg=V.map(()=>0);ed.forEach(e=>{deg[e.a]++;deg[e.b]++});const k=ed.filter(e=>deg[e.a]>1&&deg[e.b]>1);ch=k.length<ed.length;ed=k}
+  const A=V.map(()=>[]);ed.forEach(e=>{A[e.a].push(e.b);A[e.b].push(e.a)});A.forEach((l,i)=>l.sort((x,y)=>Math.atan2(V[x][1]-V[i][1],V[x][0]-V[i][0])-Math.atan2(V[y][1]-V[i][1],V[y][0]-V[i][0])));
+  const seen=new Set,F=[];for(let i=0;i<V.length;i++)for(const j of A[i]){if(seen.has(i+'>'+j))continue;const f=[];let a=i,b=j;while(!seen.has(a+'>'+b)){seen.add(a+'>'+b);f.push(a);const l=A[b],k=l.indexOf(a),c=l[(k-1+l.length)%l.length];a=b;b=c}let s=0;for(let k=0;k<f.length;k++){const p=V[f[k]],q=V[f[(k+1)%f.length]];s+=p[0]*q[1]-p[1]*q[0]}if(s>1e-9)F.push(f)}
+  const fe=new Map;F.forEach((f,i)=>f.forEach((a,k)=>{const q=key(a,f[(k+1)%f.length]);(fe.get(q)||fe.set(q,[]).get(q)).push(i)}));ed.forEach(e=>{e.f=fe.get(key(e.a,e.b))||[];if(e.f.length<2)e.t='B'});
+  return{V,E:ed.filter(e=>e.f.length),F}}
+/* local flat-foldability: Maekawa and Kawasaki at every interior corner */
+function check(G){const at=G.V.map(()=>[]);G.E.forEach(e=>{at[e.a].push([e,e.b]);at[e.b].push([e,e.a])});const bad=[];G.V.forEach((p,i)=>{const l=at[i].filter(([e])=>e.t!=='F');if(at[i].some(([e])=>e.t==='B')||!l.length)return;const M=l.filter(([e])=>e.t==='M').length,v=l.length-M;const a=l.map(([,j])=>Math.atan2(G.V[j][1]-p[1],G.V[j][0]-p[0])).sort((x,y)=>x-y);let s=0;a.forEach((x,k)=>{let d=(k+1<a.length?a[k+1]:a[0]+2*Math.PI)-x;s+=k%2?-d:d});const K=l.length%2===0&&Math.abs(s)<2e-3,W=Math.abs(M-v)===2;if(!K||!W)bad.push({i,p,kawasaki:K,maekawa:W})});return bad}
+/* fold a whole pattern at once into its exact flat state, finding a legal layer order */
+function flatFold(G){const S={V:G.V.map(p=>p.slice()),F:G.F.map(v=>({v:v.slice(),R:null,t:null,z:0}))};if(!S.F.length)fail('The pattern has no closed paper outline.');if(S.F.length>260)fail('This pattern has too many panels to flat-fold here. Use the physics view instead.');
+  for(const f of S.F)for(let k=0;k<f.v.length;k++){const[a,b,c]=[0,1,2].map(d=>S.V[f.v[(k+d)%f.v.length]]);if((b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0])<-1e-7)fail('Some panels are not convex, so this pattern cannot fold flat.')}
+  const nb=S.F.map(()=>[]);G.E.forEach(e=>{if(e.f.length===2){nb[e.f[0]].push([e.f[1],e]);nb[e.f[1]].push([e.f[0],e])}});S.F[0].R=I3.slice();S.F[0].t=[0,0,0];const q=[0];while(q.length){const i=q.shift(),f=S.F[i];for(const[j,e]of nb[i])if(!S.F[j].R){const h=S.F[j];h.R=f.R.slice();h.t=f.t.slice();if(e.t!=='F'){const a=pos(S,f,e.a);rotate(h,a,rot(norm(sub(pos(S,f,e.b),a)),Math.PI))}q.push(j)}}
+  if(S.F.some(f=>!f.R))fail('The pattern is in separate pieces.');if(gap(S)>1e-3)fail('These creases cannot all fold flat together: the corner angles do not add up.');
+  const n=[0,0,1],ids=S.F.map((_,i)=>i),info=stackInfo(S,ids,n),N=ids.length,ov=new Uint8Array(N*N);for(let i=0;i<N;i++)for(let j=i+1;j<N;j++)if(overlap(info.poly.get(i),info.poly.get(j)))ov[i*N+j]=ov[j*N+i]=1;
+  // order[i*N+j]=1: i is above j
+  const O=new Int8Array(N*N),trail=[],up=f=>S.F[f].R[8]>0;const C=[],by=new Map;const addC=(fn,ps)=>{const k=C.length;C.push(fn);for(const[a,b]of ps){const q=a<b?a*N+b:b*N+a;(by.get(q)||by.set(q,[]).get(q)).push(k)}};
+  const g=(a,b)=>O[a*N+b];let qu=[];const set=(a,b,v)=>{const o=g(a,b);if(o)return o===v;O[a*N+b]=v;O[b*N+a]=-v;trail.push(a*N+b);qu.push(a<b?a*N+b:b*N+a);return true};
+  const same=(a,b,c,d)=>{const x=g(a,b),y=g(c,d);if(x)return set(c,d,x);if(y)return set(a,b,y);return true};
+  for(const j of info.J)if(j.folded)for(const c of j.x)if(ov[c*N+j.A]&&ov[c*N+j.B])addC(()=>same(c,j.A,c,j.B),[[c,j.A],[c,j.B]]);
+  for(const[p,r,sg]of info.P){if(p.folded&&r.folded){if(p.sa!==r.sa*sg)continue;const[a,b,c,d]=[p.A,p.B,r.A,r.B];if(!(ov[a*N+c]&&ov[a*N+d]&&ov[b*N+c]&&ov[b*N+d]))continue;
+      addC(()=>{const L=[[a,c],[a,d],[b,c],[b,d],[a,b],[c,d]],v=L.map(([x,y])=>g(x,y)),un=v.map((x,i)=>x?-1:i).filter(i=>i>=0);if(un.length>3)return true;const okv=w=>{const[ac,ad,bc,bd,ab,cd]=w;const cB=ab>0?(ac>0&&bc<0):(bc>0&&ac<0),dB=ab>0?(ad>0&&bd<0):(bd>0&&ad<0);if(cB!==dB)return false;const aB=cd>0?(ac<0&&ad>0):(ad<0&&ac>0),bB=cd>0?(bc<0&&bd>0):(bd<0&&bc>0);return aB===bB};
+        const pos=un.map(()=>0);let any=false;for(let k=0;k<1<<un.length;k++){const w=v.slice();un.forEach((u,i)=>w[u]=k>>i&1?1:-1);if(okv(w)){any=true;un.forEach((u,i)=>pos[i]|=w[u]>0?1:2)}}if(!any)return false;for(let i=0;i<un.length;i++)if(pos[i]!==3&&!set(L[un[i]][0],L[un[i]][1],pos[i]===1?1:-1))return false;return true},[[a,c],[a,d],[b,c],[b,d],[a,b],[c,d]])}
+    else if(p.folded||r.folded){const[t,f]=p.folded?[p,r]:[r,p],s=t===p?1:sg,s2=f===p?1:sg,c=f.sa*s2===t.sa*s?f.A:f.B;if(ov[c*N+t.A]&&ov[c*N+t.B])addC(()=>same(c,t.A,c,t.B),[[c,t.A],[c,t.B]])}
+    else{const s=p.sa===r.sa*sg,c=s?r.A:r.B,d=s?r.B:r.A;if(ov[p.A*N+c]&&ov[p.B*N+d])addC(()=>same(p.A,c,p.B,d),[[p.A,c],[p.B,d]])}}
+  const ccw=P=>{let s=0;P.forEach((p,i)=>{const q=P[(i+1)%P.length];s+=p[0]*q[1]-p[1]*q[0]});return s<0?P.slice().reverse():P};const CP=ids.map(i=>ccw(info.poly.get(i)));
+  const inter=(P,Q)=>{for(let i=0;i<Q.length&&P.length;i++){const a=Q[i],b=Q[(i+1)%Q.length];P=clip(P,w=>(b[0]-a[0])*(w[1]-a[1])-(b[1]-a[1])*(w[0]-a[0]))}return P},area=P=>{let s=0;P.forEach((p,i)=>{const q=P[(i+1)%P.length];s+=p[0]*q[1]-p[1]*q[0]});return Math.abs(s)/2},tri=(a,b,c)=>area(inter(inter(CP[a],CP[b]),CP[c]))>1e-8;
+  for(let a=0;a<N;a++)for(let b=a+1;b<N;b++)if(ov[a*N+b])for(let c=b+1;c<N;c++)if(ov[a*N+c]&&ov[b*N+c]&&tri(a,b,c))addC(()=>{const x=g(a,b),y=g(b,c),z=g(a,c);if(x&&y&&x===y)return set(a,c,x);if(x&&z&&x===-z)return set(b,c,z);if(y&&z&&y===-z)return set(a,b,z);return true},[[a,b],[b,c],[a,c]]);
+  const prop=()=>{while(qu.length){const k=qu.pop();for(const c of by.get(k)||[])if(!C[c]()){qu=[];return false}}return true};
+  let ok=true;G.E.forEach(e=>{if(e.f.length!==2||(e.t!=='M'&&e.t!=='V'))return;const[a,b]=e.f;if(!ov[a*N+b])return;const bAbove=(e.t==='V')===up(a);if(!set(b,a,bAbove?1:-1))ok=false});
+  if(!ok||!prop())fail('With these mountains and valleys the layers would have to pass through each other.');
+  const pairs=[];for(let a=0;a<N;a++)for(let b=a+1;b<N;b++)if(ov[a*N+b])pairs.push([a,b]);let steps=0;
+  const go=()=>{const u=pairs.find(([a,b])=>!g(a,b));if(!u)return true;if(++steps>4000)fail('Could not find a layer order in reasonable time.');for(const v of[1,-1]){const L=trail.length;if(set(u[0],u[1],v)&&prop()&&go())return true;while(trail.length>L){const k=trail.pop(),a=k/N|0,b=k%N;O[a*N+b]=O[b*N+a]=0}qu=[]}return false};
+  if(!go())fail('No legal layer order exists for this pattern.');
+  const ord=[],left=new Set(ids);while(left.size){const x=[...left].find(i=>![...left].some(j=>j!==i&&O[i*N+j]>0));if(x==null)fail('The layers interlock in a loop, which hand folding here cannot hold.');ord.push(x);left.delete(x)}
+  setHeights(S,ord,n,info.poly);return S}
+return{off,sweepLimit,flatten,EPS,app,rot,pos,at,nrm,toPaper,clone,sheet,square,edges,fold,hinge,apply,edgeAngle,gap,toCP,topAt,planar,check,flatFold,overlap,height,basis,faceAt,coplanar,mm,rotate}})();
+
+/* ---------- folding scripts, in flat coordinates seen from the front ---------- */
+const MODELS=(()=>{const R=Math.SQRT1_2,T=Math.tan(Math.PI/8),E=Math.tan(Math.PI/16),O=[0,-R],k=-R+.5;
+const pre=[
+ {t:'Fold the top corner down to the bottom.',g:[0,.4],a:[-1,0],b:[1,0]},
+ {t:'Reverse-fold the left corner inside.',g:[-.6,-.04],a:[0,0],b:[-.5,-.5],place:'in'},
+ {t:'Reverse-fold the right corner inside. This is the preliminary base.',g:[.6,-.04],a:[0,0],b:[.5,-.5],place:'in'}];
+const bird=[...pre,
+ {t:'Reverse-fold the front right edge to the centre line.',g:[.33,-.36],a:O,b:[T,1-R],place:'in'},
+ {t:'Reverse-fold the front left edge to match.',g:[-.33,-.36],a:O,b:[-T,1-R],place:'in'},
+ {t:'Same on the back, first side.',g:[.33,-.36],a:O,b:[T,1-R],place:'in',v:-1},
+ {t:'Same on the back, second side.',g:[-.33,-.36],a:O,b:[-T,1-R],place:'in',v:-1},
+ {t:'Lift the front flap up. Steps 4 to 8 together make a petal fold.',g:[0,-.66],a:[-1,k],b:[1,k]},
+ {t:'Lift the back flap. This is the bird base.',g:[0,-.66],a:[-1,k],b:[1,k],v:-1}];
+const crane=[...bird,
+ {t:'Narrow the front right edge to the centre.',g:[.17,-.22],a:O,b:[E,1-R]},
+ {t:'Narrow the front left edge.',g:[-.17,-.22],a:O,b:[-E,1-R]},
+ {t:'Narrow the back, first side.',g:[.17,-.22],a:O,b:[E,1-R],v:-1},
+ {t:'Narrow the back, second side.',g:[-.17,-.22],a:O,b:[-E,1-R],v:-1},
+ {t:'Reverse-fold the right leg up: the neck.',g:[.008,-.6],a:[0,-.225],b:[.3,-.289],place:'in'},
+ {t:'Reverse-fold the left leg up: the tail.',g:[-.008,-.6],a:[0,-.225],b:[-.3,-.31],place:'in'},
+ {t:'Reverse-fold the tip of the neck: the head.',head:1,place:'in'},
+ {t:'Bring the front wing down.',g:[0,.2],a:[-1,-.06],b:[1,-.06],ang:82},
+ {t:'Bring the back wing down.',g:[0,.2],a:[-1,-.06],b:[1,-.06],ang:82,v:-1}];
+const pl=.5,w=.773/2,pk=.5-w;
+const plane=[
+ {t:'Fold the top right corner to the centre line.',g:[.36,.48],a:[0,.5],b:[w,pk]},
+ {t:'Fold the top left corner to match.',g:[-.36,.48],a:[0,.5],b:[-w,pk]},
+ {t:'Fold the right edge to the centre again.',g:[.35,.07],a:[0,.5],b:[T,-.5]},
+ {t:'Fold the left edge to match.',g:[-.35,.07],a:[0,.5],b:[-T,-.5]},
+ {t:'Fold the plane in half, away from you.',g:[-.1,-.4],a:[0,.5],b:[0,-.5],place:'behind',layers:'all'},
+ {t:'Fold the near wing out.',g:[.3,-.45],a:[.035,.5],b:[.09,-.5],ang:90},
+ {t:'Fold the far wing out.',g:[.3,-.45],a:[.035,.5],b:[.09,-.5],ang:90,v:-1}];
+const dog=[
+ {t:'Fold the top corner down to make a triangle.',g:[0,.4],a:[-1,0],b:[1,0]},
+ {t:'Fold the right corner down: one ear.',g:[.65,-.02],a:[.24,0],b:[.54,-.25]},
+ {t:'Fold the left corner down to match.',g:[-.65,-.02],a:[-.24,0],b:[-.54,-.25]},
+ {t:'Fold the tip of the front layer up: the muzzle.',g:[0,-.69],a:[-1,-.53],b:[1,-.53]},
+ {t:'Fold the tip of the back layer behind.',g:[0,-.69],a:[-1,-.6],b:[1,-.6],v:-1}];
+const kab=[
+ {t:'Fold the top corner down to make a triangle.',g:[0,.4],a:[-1,0],b:[1,0]},
+ {t:'Bring the right corner down to the bottom tip.',g:[.6,-.03],a:[0,0],b:[R/2,-R/2]},
+ {t:'Bring the left corner down to the bottom tip.',g:[-.6,-.03],a:[0,0],b:[-R/2,-R/2]},
+ {t:'Fold the front right flap up to the top.',g:[.03,-.66],a:[-1,-R/2],b:[1,-R/2]},
+ {t:'Fold the front left flap up to the top.',g:[-.03,-.66],a:[-1,-R/2],b:[1,-R/2]},
+ {t:'Fold the right tip outward: a horn.',g:[.015,-.03],a:[0,-.28],b:[.1025,-.1025]},
+ {t:'Fold the left tip outward: the other horn.',g:[-.015,-.03],a:[0,-.28],b:[-.1025,-.1025]},
+ {t:'Fold one bottom layer up.',g:[0,-.66],a:[-1,-.43],b:[1,-.43]},
+ {t:'Fold its edge up again to make the brim.',g:[0,-.42],a:[-1,-.358],b:[1,-.358]},
+ {t:'Fold the last layer up behind.',g:[0,-.66],a:[-1,-.36],b:[1,-.36],v:-1}];
+return{crane:{name:'Crane',paper:'diamond',steps:crane},plane:{name:'Dart plane',view:'plane',paper:'letter',steps:plane},kabuto:{name:'Samurai helmet',view:'front',paper:'diamond',steps:kab},dog:{name:'Dog',paper:'diamond',view:'front',steps:dog},bird:{name:'Bird base',paper:'diamond',steps:bird},prelim:{name:'Preliminary base',paper:'diamond',steps:pre}}})();
+const PAPERS={square:[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]],diamond:[[0,-Math.SQRT1_2],[Math.SQRT1_2,0],[0,Math.SQRT1_2],[-Math.SQRT1_2,0]],letter:[[-.3865,-.5],[.3865,-.5],[.3865,.5],[-.3865,.5]],a4:[[-.3536,-.5],[.3536,-.5],[.3536,.5],[-.3536,.5]],strip:[[-.1,-.8],[.1,-.8],[.1,.8],[-.1,.8]],hexagon:[0,1,2,3,4,5].map(i=>[.6*Math.cos(i*Math.PI/3),.6*Math.sin(i*Math.PI/3)])};
+/* turn a scripted step into an engine operation for the current state */
+function scriptOp(S,s){const n=[0,0,s.v||1];if(s.head){const i=S.V.findIndex(p=>Math.abs(p[0]-Math.SQRT1_2)<1e-6&&Math.abs(p[1])<1e-6),D=Math.PI/180;let tip,g;for(const f of S.F)if(f.v.includes(i)){tip=Fold.pos(S,f,i);const c=V3.mul(f.v.reduce((x,k)=>V3.add(x,Fold.pos(S,f,k)),[0,0,0]),1/f.v.length);g=V3.add(V3.mul(tip,.97),V3.mul(c,.03))}
+  const u=V3.norm(V3.sub(tip,[0,-.225,0])),ne=Math.atan2(u[1],u[0]),ph=(ne-35*D)/2,a=V3.sub(tip,V3.mul(u,.13)),b=V3.add(a,[Math.cos(ph),Math.sin(ph),0]);s={...s,g,a,b}}
+ const A=[s.a[0],s.a[1],0],B=[s.b[0],s.b[1],0],X=[s.g[0],s.g[1],0];let m=V3.norm(V3.cross(n,V3.sub(B,A)));if(V3.dot(V3.sub(X,A),m)<0)m=V3.mul(m,-1);const face=Fold.topAt(S,X,n);if(face<0)throw new Error('script misses the paper');return{g:Fold.toPaper(S.F[face],X),p:A,m,n,ang:s.ang??180,place:s.place||'front',layers:s.layers||'flap',t:s.t}}
+
+/* ---------- crease pattern physics: bars and hinges, after Ghassaei, Demaine and Gershenfeld ---------- */
+class Sim{constructor(G){const V=G.V,x0=V.reduce((a,p)=>[Math.min(a[0],p[0]),Math.min(a[1],p[1]),Math.max(a[2],p[0]),Math.max(a[3],p[1])],[1/0,1/0,-1/0,-1/0]);this.s=2/Math.max(x0[2]-x0[0],x0[3]-x0[1]);const c=[(x0[0]+x0[2])/2,(x0[1]+x0[3])/2],n=this.n=V.length;
+  this.P=new Float64Array(n*3);this.U=new Float64Array(n*3);this.A=new Float64Array(n*3);V.forEach((p,i)=>{this.P[i*3]=(p[0]-c[0])*this.s;this.P[i*3+1]=(p[1]-c[1])*this.s;this.P[i*3+2]=0});this.X0=this.P.slice();
+  this.T=[];for(const f of G.F)this.T.push(...Sim.tri(f,V));
+  const em=new Map;this.T.forEach((t,ti)=>{for(let k=0;k<3;k++){const a=t[k],b=t[(k+1)%3],q=a<b?a+'_'+b:b+'_'+a;(em.get(q)||em.set(q,[]).get(q)).push([ti,a,b,t[(k+2)%3]])}});
+  const ty=new Map(G.E.map(e=>[e.a<e.b?e.a+'_'+e.b:e.b+'_'+e.a,e]));this.bars=[];this.cr=[];
+  for(const[q,l]of em){const[,a,b,c1]=l[0],L=Math.hypot(this.P[a*3]-this.P[b*3],this.P[a*3+1]-this.P[b*3+1]);this.bars.push([a,b,L]);if(l.length>1){const e=ty.get(q),fold=e&&(e.t==='M'||e.t==='V');this.cr.push({a,b,c:c1,d:l[1][3],L,goal:fold?(e.ang||(e.t==='V'?180:-180))*Math.PI/180:0,fold,th:0})}}
+  this.pct=0;this.ks=20;this.kc=.7;this.kf=.7;this.z=.22;let mk=0;let md=0;const ac=new Float64Array(n),dc=new Float64Array(n);for(const[a,b,L]of this.bars){const k=this.ks/L,d=2*this.z*Math.sqrt(k);ac[a]+=k;ac[b]+=k;dc[a]+=d;dc[b]+=d}ac.forEach((k,i)=>{mk=Math.max(mk,k);md=Math.max(md,dc[i])});this.dt=Math.min(.7/Math.sqrt(mk*1.5),.6/md);this.strain=new Float32Array(n);this.kick()}
+  static tri(f,V){if(f.length===3)return[f.slice()];const r=f.slice(),o=[],ar=(a,b,c)=>(V[b][0]-V[a][0])*(V[c][1]-V[a][1])-(V[b][1]-V[a][1])*(V[c][0]-V[a][0]);while(r.length>3){let best=-1,bq=-1;for(let i=0;i<r.length;i++){const a=r[(i+r.length-1)%r.length],b=r[i],c=r[(i+1)%r.length],s=ar(a,b,c);if(s<=1e-9)continue;if(r.some(k=>k!==a&&k!==b&&k!==c&&ar(a,b,k)>=-1e-12&&ar(b,c,k)>=-1e-12&&ar(c,a,k)>=-1e-12))continue;const d=(p,q)=>(V[p][0]-V[q][0])**2+(V[p][1]-V[q][1])**2,q=s/(d(a,b)+d(b,c)+d(a,c));if(q>bq){bq=q;best=i}}if(best<0)break;o.push([r[(best+r.length-1)%r.length],r[best],r[(best+1)%r.length]]);r.splice(best,1)}if(r.length===3)o.push(r);return o}
+  kick(){for(let i=0;i<this.n;i++)this.P[i*3+2]+=(Math.sin(i*12.9898)*43758.5%1)*1e-3}
+  reset(){this.P.set(this.X0);this.U.fill(0);this.cr.forEach(c=>c.th=0);this.kick()}
+  step(N){const{P,U,A,n,dt}=this;for(let it=0;it<N;it++){A.fill(0);
+    for(const[a,b,L]of this.bars){const i=a*3,j=b*3,x=P[j]-P[i],y=P[j+1]-P[i+1],z=P[j+2]-P[i+2],l=Math.sqrt(x*x+y*y+z*z)||1e-9,k=this.ks/L,d=2*this.z*Math.sqrt(k),f=k*(l-L)/l,vx=U[j]-U[i],vy=U[j+1]-U[i+1],vz=U[j+2]-U[i+2];const X=f*x+d*vx,Y=f*y+d*vy,Z=f*z+d*vz;A[i]+=X;A[i+1]+=Y;A[i+2]+=Z;A[j]-=X;A[j+1]-=Y;A[j+2]-=Z}
+    for(const c of this.cr){const a=c.a*3,b=c.b*3,p=c.c*3,q=c.d*3,ex=P[b]-P[a],ey=P[b+1]-P[a+1],ez=P[b+2]-P[a+2],l2=ex*ex+ey*ey+ez*ez,l=Math.sqrt(l2);if(l<1e-6)continue;
+      const ux=P[p]-P[a],uy=P[p+1]-P[a+1],uz=P[p+2]-P[a+2],wx=P[q]-P[a],wy=P[q+1]-P[a+1],wz=P[q+2]-P[a+2];let nx=ey*uz-ez*uy,ny=ez*ux-ex*uz,nz=ex*uy-ey*ux,mx=wy*ez-wz*ey,my=wz*ex-wx*ez,mz=wx*ey-wy*ex;const N1=Math.sqrt(nx*nx+ny*ny+nz*nz),N2=Math.sqrt(mx*mx+my*my+mz*mz);if(N1<1e-7||N2<1e-7)continue;nx/=N1;ny/=N1;nz/=N1;mx/=N2;my/=N2;mz/=N2;
+      const h1=N1/l,h2=N2/l,co=nx*mx+ny*my+nz*mz,si=-((ny*mz-nz*my)*ex+(nz*mx-nx*mz)*ey+(nx*my-ny*mx)*ez)/l;let t=Math.atan2(si,co);const o=c.th;t+=2*Math.PI*Math.round((o-t)/(2*Math.PI));c.th=t;
+      const k=(c.fold?this.kc:this.kf)*c.L,f=k*(c.goal*this.pct-t);const r1=(ux*ex+uy*ey+uz*ez)/l2,r2=(wx*ex+wy*ey+wz*ez)/l2;let f1=f/h1,f2=f/h2;const cap=6;f1=Math.max(-cap,Math.min(cap,f1));f2=Math.max(-cap,Math.min(cap,f2));
+      A[p]+=nx*f1;A[p+1]+=ny*f1;A[p+2]+=nz*f1;A[q]+=mx*f2;A[q+1]+=my*f2;A[q+2]+=mz*f2;
+      const g1=(1-r1)*f1,g2=(1-r2)*f2,e1=r1*f1,e2=r2*f2;A[a]-=nx*g1+mx*g2;A[a+1]-=ny*g1+my*g2;A[a+2]-=nz*g1+mz*g2;A[b]-=nx*e1+mx*e2;A[b+1]-=ny*e1+my*e2;A[b+2]-=nz*e1+mz*e2}
+    const g=1-.02*dt;for(let i=0;i<n*3;i++){U[i]=(U[i]+A[i]*dt)*g;P[i]+=U[i]*dt}}
+    if(!(P[0]===P[0]))this.reset()}
+  measure(){const s=this.strain,w=new Float32Array(this.n);s.fill(0);let mx=0,av=0;for(const[a,b,L]of this.bars){const P=this.P,l=Math.hypot(P[a*3]-P[b*3],P[a*3+1]-P[b*3+1],P[a*3+2]-P[b*3+2]),e=Math.abs(l/L-1);s[a]+=e;s[b]+=e;w[a]++;w[b]++;mx=Math.max(mx,e);av+=e}for(let i=0;i<this.n;i++)s[i]/=w[i]||1;return{max:mx*100,avg:av/this.bars.length*100}}
+}
+/* ---------- pattern library ---------- */
+const PATTERNS=(()=>{const S=(L,a,b,t,ang)=>L.push({a,b,t,ang});const rect=(L,w,h)=>{const p=[[0,0],[w,0],[w,h],[0,h]];p.forEach((a,i)=>S(L,a,p[(i+1)%4],'B'))};
+ const miura=(n=8,m=8,sk=.35)=>{const L=[],p=(i,j)=>[i+(j%2?sk:0),j];for(let j=0;j<=m;j++)for(let i=0;i<n;i++)S(L,p(i,j),p(i+1,j),j===0||j===m?'B':(i+j)%2?'M':'V');for(let i=0;i<=n;i++)for(let j=0;j<m;j++)S(L,p(i,j),p(i,j+1),i===0||i===n?'B':i%2?'V':'M');return L};
+ const wbomb=(n=5,m=5)=>{const L=[],W=n*2;rect(L,W,m*2);for(let j=0;j<m;j++){const o=j%2,y=j*2;for(let i=-o;i<n;i++){const x=i*2+o,c=[x+1,y+1];for(const[dx,dy]of[[-1,-1],[1,-1],[1,1],[-1,1]]){const q=[c[0]+dx,c[1]+dy];if(q[0]>=0&&q[0]<=W&&c[0]>=0&&c[0]<=W)S(L,c,q,'V')}}for(let x=1;x<W;x++)S(L,[x,y],[x,y+2],'M');if(j)S(L,[0,y],[W,y],'M')}return L};
+ const accordion=(n=12)=>{const L=[];rect(L,n,n*.8);for(let i=1;i<n;i++)S(L,[i,0],[i,n*.8],i%2?'M':'V',i%2?-120:120);return L};
+ const yoshi=(n=6,m=8)=>{const L=[],h=.62;rect(L,n*2,m*h);for(let j=0;j<m;j++)for(let i=0;i<n;i++){const o=j%2;if(!o){S(L,[i*2,j*h],[i*2+1,(j+1)*h],'M',-95);S(L,[i*2+2,j*h],[i*2+1,(j+1)*h],'M',-95)}else{S(L,[i*2+1,j*h],[i*2,(j+1)*h],'M',-95);S(L,[i*2+1,j*h],[i*2+2,(j+1)*h],'M',-95)}}for(let j=1;j<m;j++)S(L,[0,j*h],[n*2,j*h],'V',62);return L};
+ const twist=()=>{const L=[],a=.5,n=3.2,sq=[[-a,-a],[a,-a],[a,a],[-a,a]],c=Math.cos(Math.PI/4),s=Math.sin(Math.PI/4),r=p=>[p[0]*c-p[1]*s,p[0]*s+p[1]*c],Q=sq.map(r);[[-n/2,-n/2],[n/2,-n/2],[n/2,n/2],[-n/2,n/2]].forEach((p,i,A)=>S(L,p,A[(i+1)%4],'B'));const d=[[0,-1],[1,0],[0,1],[-1,0]];
+   Q.forEach((p,i)=>{S(L,p,Q[(i+1)%4],'V');const hit=(p,v)=>{const t=Math.min(...[0,1].map(k=>v[k]>0?(n/2-p[k])/v[k]:v[k]<0?(-n/2-p[k])/v[k]:1/0));return[p[0]+v[0]*t,p[1]+v[1]*t]};S(L,p,hit(p,d[i]),'V');S(L,p,hit(p,d[(i+3)%4]),'M')});return L};
+ return{miura:['Miura fold',miura],waterbomb:['Waterbomb tessellation',wbomb],yoshimura:['Yoshimura cylinder',yoshi],twist:['Square twist',twist],accordion:['Accordion',accordion]}})();
+
+/* ---------- 3D model -> printable crease pattern ---------- */
+const Mesh=(()=>{const{add,sub,mul,dot,cross,len,norm}=V3;
+ function weld(V,F){let lo=[1/0,1/0,1/0],hi=[-1/0,-1/0,-1/0];for(const p of V)for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],p[k]);hi[k]=Math.max(hi[k],p[k])}const s=Math.max(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])||1,c=[0,1,2].map(k=>(lo[k]+hi[k])/2),m=new Map,N=[],id=V.map(p=>{const q=p.map((x,k)=>(x-c[k])/s),h=q.map(x=>Math.round(x*2e4)).join();let i=m.get(h);if(i==null){i=N.length;N.push(q);m.set(h,i)}return i});const seen=new Set,G=[];for(const f of F){const t=f.map(i=>id[i]);if(t[0]===t[1]||t[1]===t[2]||t[0]===t[2])continue;const k=t.slice().sort((a,b)=>a-b).join();if(seen.has(k))continue;seen.add(k);if(len(cross(sub(N[t[1]],N[t[0]]),sub(N[t[2]],N[t[0]])))<1e-10)continue;G.push(t)}return{V:N,F:G}}
+ function cluster(M,n){for(let r=160;r>12;r=r*.8|0){const m=new Map,S=[],id=M.V.map(p=>{const h=p.map(x=>Math.round(x*r)).join();let i=m.get(h);if(i==null){i=S.length;S.push([0,0,0,0]);m.set(h,i)}const s=S[i];s[0]+=p[0];s[1]+=p[1];s[2]+=p[2];s[3]++;return i});const F=M.F.map(f=>f.map(i=>id[i])).filter(t=>t[0]!==t[1]&&t[1]!==t[2]&&t[0]!==t[2]);if(F.length<=n)return weld(S.map(s=>[s[0]/s[3],s[1]/s[3],s[2]/s[3]]),F)}return M}
+ function decimate(M,target){if(M.F.length>30000)M=cluster(M,30000);if(M.F.length<=target)return M;const V=M.V.map(p=>p.slice()),F=M.F.map(f=>f.slice()),VF=V.map(()=>new Set),Q=V.map(()=>new Float64Array(10)),ver=new Int32Array(V.length),dead=new Uint8Array(V.length);let alive=F.length;
+  const plane=(q,n,d,w)=>{const[a,b,c]=n;[a*a,a*b,a*c,a*d,b*b,b*c,b*d,c*c,c*d,d*d].forEach((x,i)=>q[i]+=x*w)};F.forEach((f,i)=>{f.forEach(v=>VF[v].add(i));const n0=cross(sub(V[f[1]],V[f[0]]),sub(V[f[2]],V[f[0]])),A=len(n0),n=mul(n0,1/A);f.forEach(v=>plane(Q[v],n,-dot(n,V[f[0]]),A))});
+  const em=new Map;F.forEach((f,i)=>f.forEach((a,k)=>{const b=f[(k+1)%3],q=a<b?a+'_'+b:b+'_'+a;(em.get(q)||em.set(q,[]).get(q)).push(i)}));for(const[q,l]of em)if(l.length===1){const[a,b]=q.split('_').map(Number),f=F[l[0]],n=cross(sub(V[f[1]],V[f[0]]),sub(V[f[2]],V[f[0]])),e=sub(V[b],V[a]),m=norm(cross(e,n));plane(Q[a],m,-dot(m,V[a]),dot(e,e)*20);plane(Q[b],m,-dot(m,V[a]),dot(e,e)*20)}
+  const cost=(q,[x,y,z])=>q[0]*x*x+2*q[1]*x*y+2*q[2]*x*z+2*q[3]*x+q[4]*y*y+2*q[5]*y*z+2*q[6]*y+q[7]*z*z+2*q[8]*z+q[9];
+  const H=[];const push=e=>{H.push(e);let i=H.length-1;while(i){const p=i-1>>1;if(H[p].c<=H[i].c)break;[H[p],H[i]]=[H[i],H[p]];i=p}},pop=()=>{const t=H[0],l=H.pop();if(H.length){H[0]=l;let i=0;for(;;){let c=2*i+1;if(c>=H.length)break;if(c+1<H.length&&H[c+1].c<H[c].c)c++;if(H[i].c<=H[c].c)break;[H[i],H[c]]=[H[c],H[i]];i=c}}return t};
+  const mk=(a,b)=>{const q=Q[a].map((x,i)=>x+Q[b][i]),A=[[q[0],q[1],q[2]],[q[1],q[4],q[5]],[q[2],q[5],q[7]]],r=[-q[3],-q[6],-q[8]],D=dot(A[0],cross(A[1],A[2]));const mid=mul(add(V[a],V[b]),.5),L=len(sub(V[a],V[b])),C=[mid,V[a],V[b]];if(Math.abs(D)>1e-14){const x=mul(add(add(mul(cross(A[1],A[2]),r[0]),mul(cross(A[2],A[0]),r[1])),mul(cross(A[0],A[1]),r[2])),1/D);if(len(sub(x,mid))<L*1.5)C.push(x)}let b0=null,bc=1/0;for(const p of C){const c=cost(q,p);if(c<bc){bc=c;b0=p}}push({c:Math.max(0,bc)+L*L*1e-7,a,b,p:b0,va:ver[a],vb:ver[b]})};
+  for(const q of em.keys()){const[a,b]=q.split('_').map(Number);mk(a,b)}const nbr=v=>{const s=new Set;for(const i of VF[v])for(const w of F[i])if(w!==v)s.add(w);return s};
+  while(alive>target&&H.length){const{a,b,p,va,vb}=pop();if(dead[a]||dead[b]||ver[a]!==va||ver[b]!==vb)continue;const sh=[...VF[a]].filter(i=>VF[b].has(i)),na=nbr(a),nb=nbr(b);let cm=0;for(const x of na)if(nb.has(x))cm++;if(cm!==sh.length||!sh.length)continue;if(alive-sh.length<4)break;let bad=false;for(const v of[a,b]){for(const i of VF[v]){if(sh.includes(i))continue;const t=F[i],o=t.map(w=>V[w]),m=t.map(w=>w===v?p:V[w]),n0=cross(sub(o[1],o[0]),sub(o[2],o[0])),n1=cross(sub(m[1],m[0]),sub(m[2],m[0]));const q=len(n1)/(Math.max(len(sub(m[1],m[0])),len(sub(m[2],m[1])),len(sub(m[0],m[2])))**2||1);if(dot(norm(n0),norm(n1))<.2||q<.06){bad=true;break}}if(bad)break}if(bad)continue;
+   V[a]=p;for(let i=0;i<10;i++)Q[a][i]+=Q[b][i];dead[b]=1;for(const i of sh){F[i].forEach(v=>VF[v].delete(i));F[i]=null;alive--}for(const i of VF[b]){F[i]=F[i].map(v=>v===b?a:v);VF[a].add(i)}VF[b].clear();ver[a]++;const N=nbr(a);for(const x of N)mk(a,x)}
+  const id=new Map,N=[],G=[];for(const f of F)if(f)G.push(f.map(v=>{if(!id.has(v)){id.set(v,N.length);N.push(V[v])}return id.get(v)}));return{V:N,F:G}}
+ /* consistent winding, outward */
+ function orient(M){const F=M.F.map(f=>f.slice()),em=new Map;F.forEach((f,i)=>f.forEach((a,k)=>{const b=f[(k+1)%3],q=a<b?a+'_'+b:b+'_'+a;(em.get(q)||em.set(q,[]).get(q)).push(i)}));const seen=new Uint8Array(F.length);let parts=0;for(let s=0;s<F.length;s++){if(seen[s])continue;parts++;const comp=[s],q=[s];seen[s]=1;while(q.length){const i=q.pop(),f=F[i];for(let k=0;k<3;k++){const a=f[k],b=f[(k+1)%3],l=em.get(a<b?a+'_'+b:b+'_'+a);if(l.length!==2)continue;const j=l[0]===i?l[1]:l[0];if(seen[j])continue;const g=F[j],x=g.indexOf(a);if(g[(x+1)%3]===b)g.reverse();seen[j]=1;comp.push(j);q.push(j)}}let vol=0;for(const i of comp){const[a,b,c]=F[i].map(v=>M.V[v]);vol+=dot(a,cross(b,c))}if(vol<0)comp.forEach(i=>F[i].reverse())}return{V:M.V,F,parts}}
+ function topo(M){const em=new Map;M.F.forEach((f,i)=>f.forEach((a,k)=>{const b=f[(k+1)%3],q=a<b?a+'_'+b:b+'_'+a;(em.get(q)||em.set(q,[]).get(q)).push({f:i,k,a,b})}));const N=M.F.map(f=>norm(cross(sub(M.V[f[1]],M.V[f[0]]),sub(M.V[f[2]],M.V[f[0]])))),E=[];for(const l of em.values()){for(let i=0;i+1<l.length;i+=2){const x=l[i],y=l[i+1],e=norm(sub(M.V[x.b],M.V[x.a])),t=-Math.atan2(dot(cross(N[x.f],N[y.f]),e),dot(N[x.f],N[y.f]));E.push({x,y,L:len(sub(M.V[x.b],M.V[x.a])),ang:t,ok:x.a===y.b})}if(l.length%2)E.push({x:l[l.length-1],y:null,L:len(sub(M.V[l[0].b],M.V[l[0].a])),ang:0})}return{E,N}}
+ const area2=P=>P.reduce((s,p,i)=>{const q=P[(i+1)%P.length];return s+p[0]*q[1]-p[1]*q[0]},0);
+ const box=P=>{let a=1/0,b=1/0,c=-1/0,d=-1/0;for(const[x,y]of P){a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y)}return[a,b,c,d]};
+ const hull=P=>{const p=P.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]),h=[];for(const dir of[1,-1]){const st=h.length;for(const q of dir>0?p:p.slice().reverse()){while(h.length>=st+2){const a=h[h.length-2],b=h[h.length-1];if((b[0]-a[0])*(q[1]-a[1])-(b[1]-a[1])*(q[0]-a[0])<=0)h.pop();else break}h.push(q)}h.pop()}return h};
+ function bestRot(P,W,Hh){const h=hull(P);let best=null;for(let i=0;i<h.length;i++){const a=h[i],b=h[(i+1)%h.length],t0=-Math.atan2(b[1]-a[1],b[0]-a[0]);for(const t of[t0,t0+Math.PI/2]){const c=Math.cos(t),s=Math.sin(t),B=box(h.map(([x,y])=>[x*c-y*s,x*s+y*c])),w=B[2]-B[0],g=B[3]-B[1];if(w<=W+1e-9&&g<=Hh+1e-9&&(!best||g<best.h-1e-9))best={t,w,h:g,B}}}return best}
+ /* edge unfolding into islands that never overlap and always fit the page. opts in mm */
+ function unfold(M,o){const{E,N}=topo(M),nF=M.F.length,adj=M.F.map(()=>[]);E.forEach((e,i)=>{if(e.y&&e.ok){adj[e.x.f].push([e.y.f,i]);adj[e.y.f].push([e.x.f,i])}});const S=o.scale,tab=o.tab;const PW=o.W-2*o.margin-2*tab,PH=o.H-2*o.margin-2*tab;
+  const L2=M.F.map(f=>{const[a,b,c]=f.map(v=>mul(M.V[v],S)),l=len(sub(b,a)),u=mul(sub(b,a),1/l),d=sub(c,a),x=dot(d,u);return[[0,0],[l,0],[x,Math.sqrt(Math.max(0,dot(d,d)-x*x))]]});
+  if(L2.some(p=>!bestRot(p,PW,PH)))return null;const t0=Date.now();let best=null;
+  const up=norm(o.up||[.31,.9,.2]);const run=(mode,seed)=>{const placed=new Array(nF).fill(null),par=new Array(nF).fill(null),isl=[],order=M.F.map((_,i)=>i).sort((a,b)=>mode===1?dot(N[b],up)-dot(N[a],up):((a*7919+seed*104729)%nF)-((b*7919+seed*104729)%nF));const joined=new Set;
+   for(const r of order){if(placed[r])continue;const I={faces:[r],id:isl.length};isl.push(I);placed[r]={P:L2[r],i:I.id};const pts=L2[r].slice(),bb=[box(L2[r])],cand=adj[r].map(([f,e])=>[f,e,r,1]);
+    const w=([f,e,,d])=>{const x=E[e];return(Math.abs(x.ang)<1e-3?-10:0)+(mode===0?-x.L*2:mode===1?d*.05-x.L:mode===2?d*.2:-x.L*2-.3*Math.cos(x.ang))};
+    while(cand.length){let bi=0,bw=1/0;cand.forEach((c,i)=>{const v=w(c);if(v<bw){bw=v;bi=i}});const[f,e,p,d]=cand.splice(bi,1)[0];if(placed[f])continue;const x=E[e],me=x.x.f===f?x.x:x.y,ot=x.x.f===f?x.y:x.x,A=placed[p].P[ot.k],B=placed[p].P[(ot.k+1)%3],q=L2[f],a=q[me.k],b=q[(me.k+1)%3];const th=Math.atan2(A[1]-B[1],A[0]-B[0])-Math.atan2(b[1]-a[1],b[0]-a[0]),c=Math.cos(th),s=Math.sin(th),T=q.map(z=>{const X=z[0]-a[0],Y=z[1]-a[1];return[B[0]+X*c-Y*s,B[1]+X*s+Y*c]});
+     const tb=box(T);let hit=false;for(let i=0;i<I.faces.length;i++){const g=bb[i];if(tb[2]<=g[0]||g[2]<=tb[0]||tb[3]<=g[1]||g[3]<=tb[1])continue;if(Fold.overlap(T,placed[I.faces[i]].P,1e-3)){hit=true;break}}if(hit)continue;if(!bestRot([...pts,...T],PW,PH))continue;
+     placed[f]={P:T,i:I.id};par[f]={p,e,a:A,b:B};joined.add(e);I.faces.push(f);bb.push(tb);pts.push(...T);for(const[g,h]of adj[f])if(!placed[g])cand.push([g,h,f,d+1])}}
+   return{placed,par,isl,joined}};
+  const tries=o.tries||10;for(let i=0;i<tries;i++){const r=run(i%4,i);if(!best||r.isl.length<best.isl.length)best=r;if(best.isl.length===1||Date.now()-t0>1500)break}
+  const R=best;R.E=E;R.N=N;
+  // glue tabs
+  const polys=R.isl.map(I=>I.faces.map(f=>R.placed[f].P));let no=0;R.tabs=[];R.cuts=[];const mkTab=(side,H)=>{const P=R.placed[side.f].P,a=P[side.k],b=P[(side.k+1)%3],l=Math.hypot(b[0]-a[0],b[1]-a[1]),u=[(b[0]-a[0])/l,(b[1]-a[1])/l],n=[u[1],-u[0]],h=Math.min(H,l*.45),i=Math.min(h*.8,l*.3);return[[a[0],a[1]],[a[0]+u[0]*i+n[0]*h,a[1]+u[1]*i+n[1]*h],[b[0]-u[0]*i+n[0]*h,b[1]-u[1]*i+n[1]*h],[b[0],b[1]]]};
+  E.forEach((e,i)=>{if(R.joined.has(i))return;if(!e.y){R.cuts.push({e:i,no:0,sides:[e.x]});return}const c={e:i,no:++no,sides:[e.x,e.y]};R.cuts.push(c);out:for(const H of[tab,tab*.6,tab*.35])for(const s of i%2?[e.x,e.y]:[e.y,e.x]){const T=mkTab(s,H),id=R.placed[s.f].i;if(polys[id].some(P=>Fold.overlap(T.slice().reverse(),P,.05)))continue;polys[id].push(T.slice().reverse());c.tab=T;c.side=s;R.tabs.push({P:T,i:id,no:c.no});break out}});
+  // pages: shelves
+  const gapm=3,items=R.isl.map((I,id)=>({id,r:bestRot(polys[id].flat(),o.W-2*o.margin,o.H-2*o.margin)})).sort((a,b)=>b.r.h-a.r.h);const pages=[];const W=o.W-2*o.margin,Hh=o.H-2*o.margin;R.pose=[];for(const it of items){let pl=null;for(const p of pages){for(const s of p.sh)if(s.x+it.r.w<=W&&it.r.h<=s.h){pl=[p,s];break}if(pl)break;if(p.y+it.r.h<=Hh){const s={x:0,y:p.y,h:it.r.h};p.sh.push(s);p.y+=it.r.h+gapm;pl=[p,s];break}}if(!pl){const s={x:0,y:0,h:it.r.h},p={sh:[s],y:it.r.h+gapm,i:pages.length};pages.push(p);pl=[p,s]}const[p,s]=pl,c=Math.cos(it.r.t),q=Math.sin(it.r.t),dx=o.margin+s.x-it.r.B[0],dy=o.margin+s.y-it.r.B[1];s.x+=it.r.w+gapm;R.pose[it.id]={page:p.i,f:([x,y])=>[x*c-y*q+dx,x*q+y*c+dy]}}
+  R.pages=pages.length;R.noTab=R.cuts.filter(c=>c.no&&!c.tab).length;R.M=M;R.S=S;return R}
+ /* drawing list per page, millimetres, y up */
+ function draw(R,o){const P=Array.from({length:R.pages},()=>({cut:[],m:[],v:[],glue:[],txt:[],face:[]})),mir=o.mirror?p=>[o.W-p[0],p[1]]:p=>p;const g=(f,p)=>mir(R.pose[R.placed[f].i].f(p)),pg=f=>P[R.pose[R.placed[f].i].page];
+  R.placed.forEach((q,f)=>pg(f).face.push(q.P.map(p=>g(f,p))));R.E.forEach((e,i)=>{if(!R.joined.has(i)||Math.abs(e.ang)<.017)return;const s=e.x,q=R.placed[s.f].P,l=[g(s.f,q[s.k]),g(s.f,q[(s.k+1)%3])];pg(s.f)[(e.ang<0)!==!!o.mirror?'m':'v'].push(l)});
+  for(const c of R.cuts)for(const s of c.sides){const q=R.placed[s.f].P,a=q[s.k],b=q[(s.k+1)%3],D=pg(s.f);const l=[g(s.f,a),g(s.f,b)],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(c.side===s){const T=c.tab.map(p=>g(s.f,p));D.glue.push(T);D.cut.push([T[0],T[1]],[T[1],T[2]],[T[2],T[3]]);const e=R.E[c.e];if(Math.abs(e.ang)>=.017)D[(e.ang<0)!==!!o.mirror?'m':'v'].push(l)}else D.cut.push(l);if(c.no&&L>5){const z=Math.min(3,L*.16),n=[-(b[1]-a[1])/L,(b[0]-a[0])/L],k=c.side===s?-1:1,m=[(a[0]+b[0])/2+n[0]*z*.75*k,(a[1]+b[1])/2+n[1]*z*.75*k];const an=Math.atan2(l[1][1]-l[0][1],l[1][0]-l[0][0]);D.txt.push({p:g(s.f,m),s:String(c.no),z,a:Math.abs(an)>Math.PI/2?an+Math.PI:an})}}
+  return P}
+ const n2=x=>(Math.round(x*100)/100).toString();
+ function pdf(P,o){const K=72/25.4,ob=[],pt=p=>n2(p[0]*K)+' '+n2(p[1]*K);const ln=l=>l.map(([a,b])=>`${pt(a)} m ${pt(b)} l`).join('\n')+' S\n';const kids=[];ob[1]='<< /Type /Catalog /Pages 2 0 R >>';ob[3]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>';P.forEach((d,i)=>{let s='1 J 1 j\n.9 g\n'+d.glue.map(T=>T.map((p,k)=>pt(p)+(k?' l':' m')).join(' ')+' h f').join('\n')+'\n0 G .7 w [] 0 d\n'+(d.cut.length?ln(d.cut):'')+'.5 w .84 .2 .16 RG [6 2 1 2] 0 d\n'+(d.m.length?ln(d.m):'')+'.13 .3 .72 RG [3 2.5] 0 d\n'+(d.v.length?ln(d.v):'')+'0 g BT\n'+d.txt.map(t=>{const c=Math.cos(t.a),q=Math.sin(t.a),z=t.z*K,w=t.s.length*z*.278,h=z*.35;return`/F1 ${n2(z)} Tf ${c.toFixed(4)} ${q.toFixed(4)} ${(-q).toFixed(4)} ${c.toFixed(4)} ${n2(t.p[0]*K-w*c+h*q)} ${n2(t.p[1]*K-w*q-h*c)} Tm (${t.s}) Tj`}).join('\n')+`\n/F1 8 Tf 1 0 0 1 ${n2(o.margin*K)} ${n2(4*K)} Tm (Page ${i+1} of ${P.length}. Print at 100%. Solid: cut. Red dash-dot: mountain fold. Blue dash: valley fold. Grey: glue, match numbers.) Tj ET\n`;const c=ob.length;ob[c]=`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n2(o.W*K)} ${n2(o.H*K)}] /Resources << /Font << /F1 3 0 R >> >> /Contents ${c+1} 0 R >>`;ob[c+1]=`<< /Length ${s.length} >>\nstream\n${s}endstream`;kids.push(c+' 0 R')});ob[2]=`<< /Type /Pages /Count ${kids.length} /Kids [${kids.join(' ')}] >>`;let out='%PDF-1.4\n';const off=[];for(let i=1;i<ob.length;i++){off[i]=out.length;out+=`${i} 0 obj\n${ob[i]}\nendobj\n`}const x=out.length;out+=`xref\n0 ${ob.length}\n0000000000 65535 f \n`+off.slice(1).map(v=>String(v).padStart(10,'0')+' 00000 n \n').join('')+`trailer << /Size ${ob.length} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`;return out}
+ function svg(d,o){const p=q=>n2(q[0])+','+n2(o.H-q[1]),L=(l,c,x)=>`<path fill="none" stroke="${c}" stroke-width=".25" ${x||''} d="${l.map(([a,b])=>`M${p(a)}L${p(b)}`).join('')}"/>`;return`<svg xmlns="http://www.w3.org/2000/svg" width="${o.W}mm" height="${o.H}mm" viewBox="0 0 ${o.W} ${o.H}">${d.glue.map(T=>`<polygon fill="#e4e4e4" points="${T.map(p).join(' ')}"/>`).join('')}${L(d.cut,'#000')}${L(d.m,'#d63329','stroke-dasharray="2 .7 .3 .7"')}${L(d.v,'#214db8','stroke-dasharray="1 .8"')}${d.txt.map(t=>`<text font-family="Helvetica,Arial" font-size="${n2(t.z)}" text-anchor="middle" dominant-baseline="central" transform="translate(${p(t.p).replace(',',' ')}) rotate(${n2(-t.a*180/Math.PI)})">${t.s}</text>`).join('')}</svg>`}
+ /* face corner positions while the net folds up: t 0 flat .. 1 assembled */
+ function pose(R,t,lay){const S=R.S,out=new Array(R.placed.length);for(const I of R.isl){const r=I.faces[0],P0=R.placed[r].P,a=mul(R.M.V[R.M.F[r][0]],S),b=mul(R.M.V[R.M.F[r][1]],S),n=R.N[r],u=norm(sub(b,a)),v=cross(n,u);const e=[(P0[1][0]-P0[0][0]),(P0[1][1]-P0[0][1])],l=Math.hypot(...e),c=e[0]/l,s=e[1]/l; // paper x -> u*c - v*s
+    const X=sub(mul(u,c),mul(v,s)),Y=add(mul(u,s),mul(v,c)),o=sub(a,add(mul(X,P0[0][0]),mul(Y,P0[0][1])));const T=new Map;T.set(r,{R:[X[0],Y[0],n[0],X[1],Y[1],n[1],X[2],Y[2],n[2]],t:o});for(const f of I.faces){if(!T.has(f)){const q=R.par[f],pT=T.get(q.p),A=Fold.at(pT,q.a),B=Fold.at(pT,q.b),an=R.E[q.e].ang*t,z={R:pT.R.slice(),t:pT.t.slice()};Fold.rotate(z,A,Fold.rot(norm(sub(B,A)),-an));T.set(f,z)}out[f]=T.get(f)}
+    if(lay&&t<1){const L=lay(I,T.get(r));if(L)for(const f of I.faces){const z=out[f];out[f]={R:Fold.mm(L.R,z.R),t:add(Fold.app(L.R,z.t),L.t)}}}}return out}
+ function parseOBJ(s){const V=[],F=[];for(const l of s.split('\n')){const t=l.trim().split(/\s+/);if(t[0]==='v')V.push([+t[1],+t[2],+t[3]]);else if(t[0]==='f'){const i=t.slice(1).map(x=>{const k=parseInt(x);return k<0?V.length+k:k-1});for(let k=1;k+1<i.length;k++)F.push([i[0],i[k],i[k+1]])}}return{V,F:F.filter(f=>f.every(i=>V[i]))}}
+ function parseSTL(buf){const d=new DataView(buf),n=buf.byteLength>84?d.getUint32(80,true):0,V=[],F=[];if(n&&84+n*50===buf.byteLength){for(let i=0;i<n;i++){const o=84+i*50+12;for(let k=0;k<3;k++)V.push([0,4,8].map(z=>d.getFloat32(o+k*12+z,true)));F.push([i*3,i*3+1,i*3+2])}}else{const s=new TextDecoder().decode(buf),re=/vertex\s+(\S+)\s+(\S+)\s+(\S+)/g;let m;while(m=re.exec(s))V.push([+m[1],+m[2],+m[3]]);for(let i=0;i+2<V.length;i+=3)F.push([i,i+1,i+2])}return{V,F}}
+ /* samples */
+ const ico=n=>{const p=(1+Math.sqrt(5))/2;let V=[[-1,p,0],[1,p,0],[-1,-p,0],[1,-p,0],[0,-1,p],[0,1,p],[0,-1,-p],[0,1,-p],[p,0,-1],[p,0,1],[-p,0,-1],[-p,0,1]].map(norm),F=[[0,11,5],[0,5,1],[0,1,7],[0,7,10],[0,10,11],[1,5,9],[5,11,4],[11,10,2],[10,7,6],[7,1,8],[3,9,4],[3,4,2],[3,2,6],[3,6,8],[3,8,9],[4,9,5],[2,4,11],[6,2,10],[8,6,7],[9,8,1]];while(n--){const m=new Map,mid=(a,b)=>{const q=a<b?a+'_'+b:b+'_'+a;if(!m.has(q)){m.set(q,V.length);V.push(norm(add(V[a],V[b])))}return m.get(q)},G=[];for(const[a,b,c]of F){const x=mid(a,b),y=mid(b,c),z=mid(c,a);G.push([a,x,z],[b,y,x],[c,z,y],[x,y,z])}F=G}return{V,F}};
+ const grid=(n,m,f,cu,cv)=>{const V=[],F=[],W=cu?n:n+1;for(let j=0;j<(cv?m:m+1);j++)for(let i=0;i<W;i++)V.push(f(i/n,j/m));const q=(i,j)=>(cv?j%m:j)*W+(cu?i%n:i);for(let j=0;j<m;j++)for(let i=0;i<n;i++)F.push([q(i,j),q(i+1,j),q(i+1,j+1)],[q(i,j),q(i+1,j+1),q(i,j+1)]);return{V,F}};
+ const SAMPLES={heart:['Heart',()=>{const M=ico(3);M.V=M.V.map(([x,y,z])=>{const a=Math.abs(x),yy=y*1.0+.62*Math.sqrt(a)*Math.exp(-a*.25)-.35;return[x*1.12,yy,z*.58*(1-.25*Math.max(0,-y))]});return M},120],gem:['Icosahedron',()=>ico(0),20],donut:['Ring',()=>grid(10,6,(u,v)=>{const a=u*2*Math.PI,b=v*2*Math.PI,r=1+.42*Math.cos(b);return[r*Math.cos(a),.42*Math.sin(b),-r*Math.sin(a)]},1,1),120],vase:['Vase',()=>grid(8,7,(u,v)=>{const a=-u*2*Math.PI,r=[.36,.62,.78,.72,.5,.3,.34,.5][Math.round(v*7)];return[r*Math.cos(a),v*2.1,r*Math.sin(a)]},1,0),112],star:['Star',()=>{const V=[[0,0,.32],[0,0,-.32]],F=[];for(let i=0;i<10;i++){const a=Math.PI/2+i*Math.PI/5,r=i%2?.45:1;V.push([r*Math.cos(a),r*Math.sin(a),0])}for(let i=0;i<10;i++){const a=2+i,b=2+(i+1)%10;F.push([0,a,b],[1,b,a])}return{V,F}},20]};
+ return{weld,decimate,orient,topo,unfold,draw,pdf,svg,pose,parseOBJ,parseSTL,SAMPLES}})();
+
+</script>
+<script>
+{const $=i=>document.getElementById(i),qa=(s,r=document)=>[...r.querySelectorAll(s)],esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+/* ---------- research tab ---------- */
+const G=(id,r)=>$(id).innerHTML=r.map(([n,u,a,b])=>`<div><dt><a href="${u}">${n}</a></dt><dd>${a}</dd><dd>${b}</dd></div>`).join('');
+G('g1',[['Origami Simulator','https://origamisimulator.org','Amanda Ghassaei’s browser app folds every crease of a pattern at once and can colour the paper by strain. Reads SVG and FOLD files.','The Crease pattern tab uses the same kind of bar-and-hinge physics, written again to run on the processor, with the same strain view and file types.'],['Origami Editor 3D','https://sourceforge.net/p/origamieditor3d/','Folds a sheet step by step, keeps the whole sequence, and exports diagrams and animations.','Fold by hand also records every step, so you can scrub, replay and edit from any point.'],['Rigid Origami Simulator, Freeform Origami','https://langorigami.com/?p=4965','Tomohiro Tachi’s tools for panels that stay rigid, including reshaping a form while its pattern updates.','Hand folds move rigid panels only, so paper never stretches. The live pattern updates with each fold.'],['MERLIN, MERLIN2','https://langorigami.com/?p=4965','MATLAB analysis of origami as a truss, by Glaucio Paulino and Chris Liu.','Crease and panel stiffness are separate controls.']]);
+G('g2',[['Oriedita','https://github.com/oriedita/oriedita','Desktop editor grown from Orihime. Draws patterns, checks flat-foldability and shows the folded result.','The editor marks corners that cannot fold flat, and “Fold flat” searches for a legal layer order.'],['TreeMaker','https://langorigami.com/?p=4965','Robert Lang’s tool for designing a base from a stick figure of its flaps.','Not reproduced here. Open its patterns through the import button.'],['Box Pleating Studio','https://langorigami.com/?p=4965','Mu-Tsun Tsai’s design program in the spirit of TreeMaker, for box pleating.','Grid snapping up to 32 divisions suits box pleating.'],['ORIPA','https://langorigami.com/?p=4965','Jun Mitani’s pattern editor, which draws the folded form.','Reads and writes the simple CP line format.']]);
+G('g3',[['Origamizer','https://drops.dagstuhl.de/entities/document/10.4230/LIPIcs.SoCG.2017.34','Tomohiro Tachi’s program, with theory by Erik Demaine and Tachi. Finds a pattern that folds one uncut sheet into a polyhedral surface.','Not reproduced. See the note below.'],['Blender Paper Model','https://docs.blender.org/manual/en/2.90/addons/import_export/paper_model.html','Add-on that cuts a mesh into a flat net with glue tabs and numbers, as PDF or SVG.','Same idea: numbered edges, tabs, PDF and SVG pages.'],['Unfolder','https://apps.apple.com/app/id1410628659','Mac app that makes papercraft templates from OBJ files and lays out parts automatically.','Pieces are packed onto pages and flaps that would collide are shrunk or moved.'],['Papercraft','https://www.github.com/rodrigorc/papercraft','Open-source tool that unwraps an OBJ model into pieces to print, cut and glue.','Adds a fold-up preview, so you can see how each piece closes.']]);
+/* ---------- stage ---------- */
+const stage=$('gl');let R3=null,scene,cam,ctl;const root=new THREE.Group();
+try{R3=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})}catch(e){$('hint').firstElementChild.textContent='This browser cannot show 3D.'}
+scene=new THREE.Scene;scene.background=new THREE.Color('#24377a');cam=new THREE.PerspectiveCamera(32,1,.02,60);cam.position.set(.5,.3,3);
+const amb=new THREE.HemisphereLight('#ffffff','#8f9be0',.62),sun=new THREE.DirectionalLight('#fff6ea',.62);sun.position.set(-1.6,2.4,2.6);const back=new THREE.DirectionalLight('#dfe6ff',.3);back.position.set(1.5,-1,-2.5);scene.add(amb,sun,back,root);
+if(R3){R3.outputEncoding=THREE.sRGBEncoding;R3.setPixelRatio(Math.min(2,devicePixelRatio));R3.shadowMap.enabled=true;R3.shadowMap.type=THREE.PCFSoftShadowMap;sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-1.5,right:1.5,top:1.5,bottom:-1.5,near:.5,far:8});sun.shadow.bias=-.0006;sun.shadow.normalBias=.004;stage.prepend(R3.domElement);ctl=new THREE.OrbitControls(cam,R3.domElement);ctl.enableDamping=!calm;ctl.dampingFactor=.12;ctl.minDistance=.5;ctl.maxDistance=12;ctl.addEventListener('change',()=>{dirty=true});ctl.addEventListener('start',()=>{cT=null})}
+let mode='hand',H={base:null,paper:'square',ops:[],st:[],res:[],name:'My model'};let dirty=true,col={front:'#e2402b',back:'#fffaf0'};
+const mF=new THREE.MeshStandardMaterial({side:THREE.FrontSide,roughness:.85,shadowSide:THREE.DoubleSide}),mB=new THREE.MeshStandardMaterial({side:THREE.BackSide,roughness:.85,shadowSide:THREE.DoubleSide}),mS=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
+const paint=()=>{const fl=mode==='hand'&&H.flip;mF.color.set(fl?col.back:col.front).convertSRGBToLinear();mB.color.set(fl?col.front:col.back).convertSRGBToLinear();dirty=true};paint();
+const geo=new THREE.BufferGeometry,A=new THREE.Mesh(geo,mF),B=new THREE.Mesh(geo,mB),S3=new THREE.Mesh(geo,mS),lg=new THREE.BufferGeometry,ln=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:'#1a1030',transparent:true,opacity:.55}));
+for(const m of[A,B]){m.castShadow=m.receiveShadow=true}for(const m of[A,B,S3,ln]){m.frustumCulled=false;root.add(m)}S3.visible=false;
+const guideG=new THREE.BufferGeometry,guide=new THREE.LineSegments(guideG,new THREE.LineBasicMaterial({color:'#ffe08a',depthTest:false}));guide.renderOrder=5;guide.frustumCulled=false;scene.add(guide);const dots=new THREE.Points(new THREE.BufferGeometry,new THREE.PointsMaterial({color:'#ffe08a',size:11,sizeAttenuation:false,depthTest:false}));dots.renderOrder=6;dots.frustumCulled=false;scene.add(dots);
+const showGuide=(L=[],P=[])=>{guideG.setAttribute('position',new THREE.Float32BufferAttribute(L.flat(),3));dots.geometry.setAttribute('position',new THREE.Float32BufferAttribute(P.flat(),3));dirty=true};
+function setGeo(p,n,l,c){geo.setAttribute('position',new THREE.Float32BufferAttribute(p,3));geo.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));if(c)geo.setAttribute('color',new THREE.Float32BufferAttribute(c,3));else geo.deleteAttribute('color');lg.setAttribute('position',new THREE.Float32BufferAttribute(l,3));S3.visible=!!c;A.visible=B.visible=!c;dirty=true}
+function size(){if(!R3)return;const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;R3.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();dirty=true}
+const ro=new ResizeObserver(size);ro.observe(stage);
+let cT=null;const DIR={front:[0,0,1],back:[0,0,-1],iso:[.62,.42,.82],low:[.4,.16,.9],plane:[.8,-.18,.62]};
+function view(v,whole,slow){const q=V3.norm(v?DIR[v]:V3.sub(cam.position.toArray(),ctl.target.toArray()));let c=[0,0,0],r=.72;const p=geo.attributes.position?.array;if(!whole&&p?.length){const lo=[9,9,9],hi=[-9,-9,-9];for(let i=0;i<p.length;i++){const k=i%3;lo[k]=Math.min(lo[k],p[i]);hi[k]=Math.max(hi[k],p[i])}c=[0,1,2].map(k=>(lo[k]+hi[k])/2);r=.1;for(let i=0;i<p.length;i+=3)r=Math.max(r,Math.hypot(p[i]-c[0],p[i+1]-c[1],p[i+2]-c[2]))}
+ const a=stage.clientWidth/Math.max(1,stage.clientHeight),d=r*1.16/Math.sin(16*Math.PI/180)/Math.min(1,a),to=V3.add(c,V3.mul(q,d));if(slow&&!calm)cT={a:cam.position.toArray(),b:to,c:ctl.target.toArray(),d:c,t0:performance.now()};else{cT=null;ctl.target.set(...c);cam.position.set(...to);ctl.update()}dirty=true}
+function camTween(){if(!cT)return;const t=Math.min(1,(performance.now()-cT.t0)/600),e=t*t*(3-2*t),m=(a,b)=>a.map((x,i)=>x+(b[i]-x)*e);cam.position.set(...m(cT.a,cT.b));ctl.target.set(...m(cT.c,cT.d));if(t>=1)cT=null;dirty=true}
+let tT=0;const toast=m=>{const t=$('toast');t.hidden=!m;t.textContent=m||'';clearTimeout(tT);if(m)tT=setTimeout(()=>t.hidden=true,6000)};
+const hint=(a,b)=>{$('hint').firstElementChild.textContent=a;$('hint').lastElementChild.textContent=b||''};
+const press=(id,v)=>qa('[data-v]',$(id)).forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+/* ---------- fold by hand ---------- */
+const TH=.0016;let cur=0,live=false,tool='drag',opt={place:'front',ang:180,layers:'flap'},anim=null,playing=false,hsel=null;
+const S=()=>H.st[cur];
+function drawHand(St,an){const p=[],n=[],l=[],T=TH;const X=new Array(St.F.length);const tr=an&&an.f;
+ St.F.forEach((f,i)=>{let N=Fold.nrm(f),Q=f.v.map(k=>Fold.pos(St,f,k));const O=V3.mul(Fold.off(f),T);Q=Q.map(q=>V3.add(q,O));if(tr&&an.moved.has(i)){Q=Q.map(tr);N=an.n?an.n(N):N}X[i]={Q,N}});
+ X.forEach(({Q,N})=>{for(let k=1;k+1<Q.length;k++){p.push(...Q[0],...Q[k],...Q[k+1]);n.push(...N,...N,...N)}Q.forEach((a,k)=>{const b=Q[(k+1)%Q.length];for(const s of[.0005,-.0005]){const o=V3.mul(N,s);l.push(...V3.add(a,o),...V3.add(b,o))}})});
+ if(!tr||true)for(const e of Fold.edges(St).values())if(e.f.length===2){const[x,y]=e.f,g=(i,v)=>X[i].Q[St.F[i].v.indexOf(v)],a=g(x,e.a),b=g(x,e.b),c=g(y,e.b),d=g(y,e.a);const D=V3.len(V3.sub(a,d));if(D>1e-5&&D<.06){const fx=St.F[x].v,fw=fx[(fx.indexOf(e.a)+1)%fx.length]===e.b;const q=fw?[a,d,c,b]:[b,c,d,a];const N=V3.norm(V3.cross(V3.sub(q[1],q[0]),V3.sub(q[2],q[0])));p.push(...q[0],...q[1],...q[2],...q[0],...q[2],...q[3]);for(let z=0;z<6;z++)n.push(...N)}}
+ setGeo(p,n,l)}
+function animOf(r,t){const{p,u,ang}=r,e=t<.5?2*t*t:1-2*(1-t)*(1-t);if(r.rev){const c=-Math.cos(Math.PI*e);return{moved:r.moved,f:x=>{const d=V3.sub(x,p),al=V3.mul(u,V3.dot(d,u)),pe=V3.sub(d,al);return V3.add(p,V3.add(al,V3.mul(pe,c)))}}}const R=Fold.rot(u,-(1-e)*ang*Math.PI/180);return{moved:r.moved,f:x=>V3.add(Fold.app(R,V3.sub(x,p)),p),n:x=>Fold.app(R,x)}}
+const label=o=>o.t||(o.hinge?`Set a crease by ${Math.round(o.ang)}°.`:o.crease?'Mark a crease.':o.place==='in'?'Inside reverse fold.':o.place==='out'?'Outside reverse fold.':(o.place==='behind'?'Fold away':'Fold toward you')+(o.ang<180?` to ${Math.round(o.ang)}°.`:'.'));
+function ui(){const n=H.ops.length;$('time').max=Math.max(1,n);$('time').value=cur;$('time').disabled=!n;$('timeo').textContent=n?`${cur} of ${n}`:'No folds';$('undo').disabled=!cur;$('redo').disabled=cur>=n;$('play').disabled=!n;$('play').textContent=playing?'Pause':'Play';
+ if(mode==='hand'){const t={drag:'Drag a corner or edge to where it should land.',line:'Drag along the line you want to fold on.',hinge:'Press on a crease and slide to open or close it. It snaps to flat and to where it started.'}[tool];hint(cur?label(H.ops[cur-1]):H.name,cur&&cur<n?'Press Play to watch, or fold from here to branch off.':t)}
+ const tg=tool==='hinge'&&hsel;$('ang').min=tg?-180:5;if(!tg)$('ang').value=opt.ang;$('angl').textContent=tg?'Crease angle':'Fold angle';$('ango').min=$('ang').min;$('ango').value=$('ang').value}
+function refresh(){if(mode!=='hand')return;drawHand(S());drawCPV();ui();showGuide()}
+let cpG=null;function drawCPV(){const L=Fold.toCP(S());plot($('cpv'),L);const c=L.filter(l=>l.t==='M'||l.t==='V').length;$('cps').textContent=`${S().F.length} panels, ${c} folded crease segments.`}
+function plot(cv,L,o={}){const w=cv.clientWidth||300,bb=L.reduce((a,l)=>[Math.min(a[0],l.a[0],l.b[0]),Math.min(a[1],l.a[1],l.b[1]),Math.max(a[2],l.a[0],l.b[0]),Math.max(a[3],l.a[1],l.b[1])],[1/0,1/0,-1/0,-1/0]);const pad=12,bw=bb[2]-bb[0]||1,bh=bb[3]-bb[1]||1,k=Math.min((w-2*pad)/bw,(420-2*pad)/bh),h=Math.ceil(bh*k+2*pad),d=Math.min(2,devicePixelRatio);cv.width=w*d;cv.height=h*d;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,w,h);const ox=(w-bw*k)/2,T=p=>[ox+(p[0]-bb[0])*k,h-pad-(p[1]-bb[1])*k];o.under?.(c,T,k);c.lineCap='round';for(const l of L.slice().sort((a,b)=>(a.t==='B')-(b.t==='B'))){c.strokeStyle={B:'#15193a',M:'#d2331f',V:'#2350c4',F:'#b9bdd2'}[l.t];c.lineWidth=l.t==='B'?2:l.t==='F'?1:1.6;c.globalAlpha=l.t==='F'||l.t==='B'?1:.35+.65*Math.min(1,Math.abs(l.ang??180)/180);const a=T(l.a),b=T(l.b);c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke()}c.globalAlpha=1;o.over?.(c,T,k);cv._inv=(x,y)=>[(x-ox)/k+bb[0],(h-pad-y)/k+bb[1]];cv._k=k;cv._T=T}
+function goto(k){anim=null;cur=Math.max(0,Math.min(H.ops.length,k));live=false;hsel=null;refresh();save()}
+function play1(k,ms=620,done){cur=k;ui();drawCPV();const r=H.res[k-1];if(!r.ang||calm){drawHand(S());done?.();return}anim={r,t0:performance.now(),ms,done}}
+function run(){if(!playing)return;if(cur>=H.ops.length){playing=false;ui();view(0,0,1);return}play1(cur+1,620,()=>setTimeout(run,260))}
+function load(h,at){playing=false;$('preset').value='';anim=null;H={name:'My model',paper:'square',base:null,ops:[],...h,st:[],res:[]};H.st=[H.base?Fold.flatFold(Fold.planar(H.base)):Fold.sheet(PAPERS[H.paper]||PAPERS.square)];for(const o of H.ops){const r=Fold.apply(H.st[H.st.length-1],o);H.res.push(r);H.st.push(r.S)}cur=Math.min(at??H.ops.length,H.ops.length);live=false;hsel=null;paint();refresh()}
+function loadModel(k){const m=MODELS[k];let s=Fold.sheet(PAPERS[m.paper]);const ops=[];for(const st of m.steps){const o=scriptOp(s,st);ops.push(o);s=Fold.apply(s,o).S}load({name:m.name,paper:m.paper,ops,flip:true,view:m.view});$('preset').value=k}
+function commit(o,r){H.ops.length=cur;H.res.length=cur;H.st.length=cur+1;H.ops.push(o);H.res.push(r);H.st.push(r.S);cur++;live=true;$('preset').value='';save()}
+const opOf=(d,o=opt)=>({g:d.g,p:d.p,m:d.m,n:d.n,ang:o.place==='in'||o.place==='out'?180:o.ang,place:o.place==='crease'?'front':o.place,crease:o.place==='crease'||undefined,layers:o.layers});
+function redo1(ch){ // re-apply the fold just made with new settings
+ if(!live||!cur||H.ops[cur-1].hinge)return;const o=H.ops[cur-1],d={...o};if(ch)ch(d);const nw=opOf(d);try{const r=Fold.apply(H.st[cur-1],nw);cur--;commit(nw,r);toast();refresh()}catch(e){if(!e.fold)throw e;toast(e.message)}}
+/* picking */
+const ray=new THREE.Raycaster,v2=new THREE.Vector2;const rayAt=e=>{const b=R3.domElement.getBoundingClientRect();v2.set((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1);cam.updateMatrixWorld();ray.setFromCamera(v2,cam);return{o:ray.ray.origin.toArray(),d:ray.ray.direction.toArray()}};
+const scr=p=>{const v=new THREE.Vector3(...p).project(cam),b=R3.domElement.getBoundingClientRect();return[(v.x+1)/2*b.width+b.left,(1-v.y)/2*b.height+b.top]};
+function pick(e){const h=pick0(e);if(h)return h;for(const r of[6,12])for(let k=0;k<8;k++){const q=pick0({clientX:e.clientX+r*Math.cos(k*Math.PI/4),clientY:e.clientY+r*Math.sin(k*Math.PI/4)});if(q)return q}return null}
+function pick0(e){const{o,d}=rayAt(e),St=S();let best=null;St.F.forEach((f,i)=>{const N=Fold.nrm(f),dn=V3.dot(N,d);if(Math.abs(dn)<1e-4)return;const O=V3.mul(Fold.off(f),TH),off=V3.add(f.t,O),t=V3.dot(V3.sub(off,o),N)/dn;if(t<0||best&&t>=best.t)return;const X=V3.sub(V3.add(o,V3.mul(d,t)),O),q=Fold.toPaper(f,X);for(let k=0;k<f.v.length;k++){const a=St.V[f.v[k]],b=St.V[f.v[(k+1)%f.v.length]];if((b[0]-a[0])*(q[1]-a[1])-(b[1]-a[1])*(q[0]-a[0])<-1e-9)return}best={t,f:i,X,q,n:dn<0?N:V3.mul(N,-1)}});return best}
+const onPlane=(e,p,n)=>{const{o,d}=rayAt(e),dn=V3.dot(d,n);if(Math.abs(dn)<.05)return null;const t=V3.dot(V3.sub(p,o),n)/dn;return t<0?null:V3.add(o,V3.mul(d,t))};
+function snaps(n,c){const St=S(),P=[],E=[];St.F.forEach(f=>{if(!Fold.coplanar(f,n,c))return;const Q=f.v.map(k=>Fold.pos(St,f,k));Q.forEach((a,k)=>{const b=Q[(k+1)%Q.length];P.push(a,V3.mul(V3.add(a,b),.5));E.push([a,b])})});return{P,E}}
+function snapTo(e,X,sn,px=15,edges=true){if(!$('snap').checked||!X)return{X};let b=null,bd=px;for(const p of sn.P){const s=scr(p),d=Math.hypot(s[0]-e.clientX,s[1]-e.clientY);if(d<bd){bd=d;b=p}}if(b)return{X:b,hit:1};if(edges){bd=px*.7;for(const[a,c]of sn.E){const d=V3.sub(c,a),t=Math.max(0,Math.min(1,V3.dot(V3.sub(X,a),d)/V3.dot(d,d))),q=V3.add(a,V3.mul(d,t)),s=scr(q),z=Math.hypot(s[0]-e.clientX,s[1]-e.clientY);if(z<bd){bd=z;b=q}}if(b)return{X:b,hit:1}}return{X}}
+let D=null;const span=(p,u)=>[V3.add(p,V3.mul(u,1.1)),V3.add(p,V3.mul(u,-1.1))];
+function down(e){if(mode!=='hand'||e.button||anim||playing&&(playing=false,ui(),true))return;if(D){D=null;refresh();ctl.enabled=true;return}const h=pick(e);if(!h){return}
+ if(tool==='hinge'){ctl.enabled=true;const St=S();const lim=e.pointerType==='touch'?34:20,cands=[];for(const E of Fold.edges(St).values()){if(E.f.length<2)continue;const f=St.F[E.f.includes(h.f)?h.f:E.f[0]],a=scr(Fold.pos(St,f,E.a)),c=scr(Fold.pos(St,f,E.b)),dx=c[0]-a[0],dy=c[1]-a[1],t=Math.max(0,Math.min(1,((e.clientX-a[0])*dx+(e.clientY-a[1])*dy)/(dx*dx+dy*dy))),d=Math.hypot(a[0]+dx*t-e.clientX,a[1]+dy*t-e.clientY);if(d<lim)cands.push([d+(E.f.includes(h.f)?0:4),E])}
+  if(!cands.length){hsel=null;ui();showGuide();toast('Press right on a crease, then slide.');return}
+  cands.sort((x,y)=>x[0]-y[0]);let b,A,B,best=null;for(const[,E]of cands){b=E;A=St.V[b.a].slice();B=St.V[b.b].slice();for(const fi of b.f){try{const r=Fold.hinge(St,{hinge:[A,B],face:fi,ang:.5});const n=r.moved.size-(r.moved.has(h.f)?.5:0);if(!best||n<best.n)best={fi,n}}catch(x){if(!x.fold)throw x}}if(best)break}
+  if(!best){hsel=null;ui();showGuide();toast('That crease is locked: the folds around it hold it in place.');return}
+  const F=St.F[best.fi],g=F.v.reduce((x,k)=>[x[0]+St.V[k][0]/F.v.length,x[1]+St.V[k][1]/F.v.length],[0,0]),a0=Fold.edgeAngle(St,b),sg=hSign(St,A,B,g,a0),p=Fold.at(F,A),u=V3.norm(V3.sub(Fold.at(F,B),p));
+  let C=null,lv=-1;for(const k of F.v){const q=Fold.pos(St,F,k),d=V3.sub(q,p),w=V3.len(V3.sub(d,V3.mul(u,V3.dot(d,u))));if(w>lv){lv=w;C=q}}
+  hsel={A,B,g,a0,at:cur};live=false;setAng(Math.round(a0));ui();const line=[Fold.pos(St,F,b.a),Fold.pos(St,F,b.b)];showGuide(line);
+  ctl.enabled=false;try{R3.domElement.setPointerCapture(e.pointerId)}catch(x){}D={hg:1,id:e.pointerId,St,A,B,g,a0,sg,p,u,C,line,rv:0,r:0,last:[e.clientX,e.clientY],lim:hLim(St,A,B,g,a0,sg)};hsel.lim=D.lim;return}
+ ctl.enabled=false;try{R3.domElement.setPointerCapture(e.pointerId)}catch(x){}const sn=snaps(h.n,V3.dot(h.X,h.n)),s=snapTo(e,h.X,sn);const f=S().F[h.f],cen=V3.mul(f.v.reduce((a,k)=>V3.add(a,Fold.pos(S(),f,k)),[0,0,0]),1/f.v.length);D={h,sn,a:s.X,cen,g:Fold.toPaper(f,V3.add(V3.mul(h.X,.999),V3.mul(cen,.001))),id:e.pointerId};showGuide([],[D.a])}
+function hover(e){if(mode!=='hand'||D||anim||tool==='hinge'||e.pointerType==='touch')return;const h=pick(e);R3.domElement.style.cursor=h?'grab':'';if(!h){showGuide();return}const s=snapTo(e,h.X,snaps(h.n,V3.dot(h.X,h.n)));showGuide([],s.hit?[s.X]:[])}
+function move(e){if(!D)return hover(e);if(e.pointerId!==D.id)return;if(D.hg)return hmove(e);const n=D.h.n,X0=onPlane(e,D.a,n);if(!X0)return;let{X}=snapTo(e,X0,D.sn);const d=V3.sub(X,D.a),L=V3.len(d);D.op=null;if(L<.012){drawHand(S());showGuide([],[D.a]);return}let p,m;if(tool==='drag'){p=V3.mul(V3.add(X,D.a),.5);m=V3.norm(V3.sub(D.a,X))}else{p=D.a;m=V3.norm(V3.cross(n,V3.norm(d)));const w=area(p,m,n);if(w<0)m=V3.mul(m,-1)}
+ const u=V3.cross(m,n);D.d={g:D.g,p,m,n};if(tool==='line')D.d.g=sideFace(p,m,n)||D.g;const o=opOf(D.d);D.fl=null;try{let r;try{r=Fold.apply(S(),o)}catch(x){if(!x.fold)throw x;if(D.fs===undefined){try{D.fs=Fold.flatten(S(),D.g)}catch(y){if(!y.fold)throw y;D.fs=null}}if(!D.fs)throw x;try{r=Fold.apply(D.fs,o)}catch(y){throw x}D.fl={flatten:true,g:D.g,t:'Press the paper flat.'}}D.op=o;D.r=r;drawHand(r.S);toast();guide.material.color.set('#ffe08a')}catch(x){if(!x.fold)throw x;D.err=x.message;drawHand(S());guide.material.color.set('#ff8d7a')}showGuide(span(p,u),[D.a,X])}
+/* which side of a drawn line holds less paper */
+function area(p,m,n){let a=0;const c=V3.dot(p,n);for(const f of S().F)if(Fold.coplanar(f,n,c)){const Q=f.v.map(k=>Fold.pos(S(),f,k));for(const q of Q)a-=V3.dot(V3.sub(q,p),m)/Q.length}return a}
+function sideFace(p,m,n){const c=V3.dot(p,n);let b=null,bh=-1/0;S().F.forEach((f,i)=>{if(!Fold.coplanar(f,n,c))return;const Q=f.v.map(k=>Fold.pos(S(),f,k)),w=Math.max(...Q.map(q=>V3.dot(V3.sub(q,p),m)));if(w<1e-4)return;const h=Fold.height(f,n);if(h>bh){bh=h;b=f}});if(!b)return null;const k=b.v.reduce((x,i)=>[x[0]+S().V[i][0]/b.v.length,x[1]+S().V[i][1]/b.v.length],[0,0]);return k}
+function up(e){if(!D||e.pointerId!==D.id)return;const d=D;D=null;ctl.enabled=true;if(d.hg)return hup(d);guide.material.color.set('#ffe08a');if(d.op){if(d.fl)commit(d.fl,{S:d.fs,moved:new Set,ang:0});commit(d.op,d.r);refresh()}else{refresh();if(d.err&&d.d)toast(d.err)}}
+if(R3){const c=R3.domElement;c.addEventListener('pointerdown',down,true);stage.addEventListener('pointermove',move);stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',()=>{if(D){D=null;ctl.enabled=true;refresh()}})}
+/* drag a crease open or closed: the far corner of the flap follows the finger */
+const SNAP=[[0,9],[180,6],[-180,6],[90,4],[-90,4]];
+function hdir(d){const RAD=Math.PI/180,C=d.C,t=V3.cross(d.u,V3.sub(C,d.p)),s0=scr(C),s1=scr(V3.add(C,V3.mul(t,.01))),sx=(s1[0]-s0[0])*100,sy=(s1[1]-s0[1])*100;
+ const tau=V3.dot(t,V3.norm(V3.sub(cam.position.toArray(),C))),rt=new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld,0).toArray(),s2=scr(V3.add(C,V3.mul(rt,.01))),k=Math.hypot(s2[0]-s0[0],s2[1]-s0[1])*100;
+ const a=scr(d.line[0]),b=scr(d.line[1]),cl=Math.hypot(b[0]-a[0],b[1]-a[1])||1;let nx=-(b[1]-a[1])/cl,ny=(b[0]-a[0])/cl;const lv=(s0[0]-a[0])*nx+(s0[1]-a[1])*ny;if(lv<0){nx=-nx;ny=-ny}
+ const ex=sx-tau*k*nx,ey=sy-tau*k*ny,s=ex*nx+ey*ny>=0?1:-1;d.dir=[nx*s,ny*s];d.ppd=Math.max(1.3,Math.min(3,2*Math.abs(lv)/180))} // px per degree
+function hmove(e){const d=D;if(!d.dir)hdir(d);const pr=(e.clientX-d.last[0])*d.dir[0]+(e.clientY-d.last[1])*d.dir[1];
+ const raw=d.a0+d.sg*pr/d.ppd,[lo,hi]=d.lim;let ea=Math.max(lo,Math.min(hi,raw));const stop=Math.abs(ea-raw)>.5&&(lo>-180&&ea===lo||hi<180&&ea===hi);
+ if(!stop)for(const[v,w]of[[d.a0,6],...SNAP])if(Math.abs(ea-v)<w&&v>=lo-1e-9&&v<=hi+1e-9){ea=v;break}const r=(ea-d.a0)/d.sg;if(Math.abs(r-d.r)<.05&&d.ea!=null)return;
+ try{const res=Math.abs(r)<.05?null:Fold.hinge(d.St,{hinge:[d.A,d.B],g:d.g,ang:r});d.r=r;d.res=res;drawHand(res?res.S:d.St);d.ea=stop?+ea.toFixed(1):Math.round(ea);setAng(d.ea);hint(`Crease at ${d.ea}°`,stop?'Stopped: it is touching the paper here.':ea===0?'Flat.':ea===Math.round(d.a0)?'Back where it started.':Math.abs(ea)===180?'Folded flat.':'Let go to keep this angle.');showGuide(d.line)}catch(x){if(!x.fold)throw x}}
+function hup(d){if(d.res&&Math.abs(d.r)>.3){const o={hinge:[d.A,d.B],g:d.g,ang:d.r,t:`Set this crease to ${d.ea}°.`};commit(o,d.res);hsel={A:d.A,B:d.B,g:d.g,a0:d.a0,at:cur-1,lim:d.lim}}refresh();setAng(d.ea??Math.round(d.a0));showGuide(d.line)}
+function hSign(St,A,B,g,a0){const r=Fold.hinge(St,{hinge:[A,B],g,ang:1});for(const E of Fold.edges(r.S).values())if(E.f.length===2&&same(r.S,E,{A,B})){let df=Fold.edgeAngle(r.S,E)-a0;if(df>180)df-=360;if(df<-180)df+=360;return df>0?1:-1}return 1}
+function hLim(St,A,B,g,a0,sg){const r=Fold.hinge(St,{hinge:[A,B],g,ang:.5}),f=St.F[Fold.faceAt(St,g)],P=Fold.at(f,A),u=V3.norm(V3.sub(Fold.at(f,B),P)),x=[(-180-a0)/sg,(180-a0)/sg],lo=Math.min(...x),hi=Math.max(...x);
+ const L=[a0-sg*Fold.sweepLimit(St,r.moved,P,u,-1,-lo),a0+sg*Fold.sweepLimit(St,r.moved,P,u,1,hi)].sort((m,n)=>m-n);return[Math.max(-180,L[0]),Math.min(180,L[1])]}
+function setAng(v){$('ang').value=v;$('ango').value=v}
+function setHinge(v){if(!hsel)return;const s=hsel;if(live&&cur===s.at+1)cur=s.at;if(!s.lim)s.lim=hLim(S(),s.A,s.B,s.g,s.a0,hSign(S(),s.A,s.B,s.g,s.a0));const v0=v;v=Math.max(s.lim[0],Math.min(s.lim[1],v));if(v!==v0){v=Math.round(v*10)/10;toast('Stopped where it touches the paper.')}const a0=s.a0,dl=v-a0;if(Math.abs(dl)<.5){drawHand(S());ui();return}const mk=a=>({hinge:[s.A,s.B],g:s.g,ang:a});try{const sg=hSign(S(),s.A,s.B,s.g,a0);const o=mk(dl*sg),r=Fold.hinge(S(),o);o.t=`Set this crease to ${v}°.`;commit(o,r);hsel=s;drawHand(S());drawCPV();ui();setAng(v);toast()}catch(e){if(!e.fold)throw e;toast(e.message);drawHand(S())}}
+const same=(St,E,s)=>{const q=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<1e-6,a=St.V[E.a],b=St.V[E.b];return q(a,s.A)&&q(b,s.B)||q(a,s.B)&&q(b,s.A)};
+/* ---------- crease pattern ---------- */
+let L=[],CG=null,sim=null,hist=[],pen='M',bad=[],simOn=0,pe=null;
+function normL(l){const b=l.reduce((a,s)=>[Math.min(a[0],s.a[0],s.b[0]),Math.min(a[1],s.a[1],s.b[1]),Math.max(a[2],s.a[0],s.b[0]),Math.max(a[3],s.a[1],s.b[1])],[1/0,1/0,-1/0,-1/0]),k=1/(Math.max(b[2]-b[0],b[3]-b[1])||1),c=[(b[0]+b[2])/2,(b[1]+b[3])/2],f=p=>[(p[0]-c[0])*k,(p[1]-c[1])*k];return l.map(s=>({...s,a:f(s.a),b:f(s.b)}))}
+function setL(l,keep){L=l;CG=Fold.planar(L);const o=sim;if(!CG.F.length){sim=null;setGeo([],[],[]);$('chk').textContent='The pattern needs a closed outline. Draw its edges with “Cut or edge”.';drawEd();return}sim=new Sim(CG);sim.kc=$('stiff').value/10;sim.kf=$('face').value/10;sim.pct=0;simOn=1;bad=Fold.check(CG);$('chk').textContent=bad.length?`${bad.length} corner${bad.length>1?'s':''} circled in orange cannot fold flat: the angles or the mountain and valley count do not balance there.`:'Every inner corner passes the flat-folding tests.';drawEd()}
+function drawSim(){if(!sim)return;const P=sim.P,T=sim.T,p=[],n=[],l=[],c=$('strain').checked?[]:null,k=.6;let m=[0,0,0];for(let i=0;i<sim.n;i++)for(let j=0;j<3;j++)m[j]+=P[i*3+j]/sim.n;const at=i=>[(P[i*3]-m[0])*k,(P[i*3+1]-m[1])*k,(P[i*3+2]-m[2])*k];const st=sim.measure();for(const t of T){const[a,b,d]=t.map(at),N=V3.norm(V3.cross(V3.sub(b,a),V3.sub(d,a)));p.push(...a,...b,...d);n.push(...N,...N,...N);if(c)for(const v of t){const s=Math.min(1,sim.strain[v]/.05),h=new THREE.Color().setHSL(.62*(1-s),.85,.55).convertSRGBToLinear();c.push(h.r,h.g,h.b)}}
+ for(const e of CG.E)if(e.t!=='F')l.push(...at(e.a),...at(e.b));setGeo(p,n,l,c);$('simst').innerHTML=`<b>${st.avg.toFixed(2)}%</b>average stretch, ${st.max.toFixed(1)}% at worst${st.avg>2?'. Real paper would resist this.':'.'}`}
+function tick(){if(!sim)return;const g=$('pct').value/100*.985;const d=g-sim.pct;if(Math.abs(d)>1e-4)simOn=1;if(!simOn)return;sim.pct+=Math.sign(d)*Math.min(Math.abs(d),.012);const t=performance.now();let k=0;while(performance.now()-t<9&&k<12){sim.step(10);k++}drawSim();if(Math.abs(d)<1e-4){let m=0;for(const u of sim.U)m=Math.max(m,Math.abs(u));if(m<2e-4)simOn=0}}
+function drawEd(){const g=+$('grid').value;plot($('ed'),L.length?L:[{a:[-.5,-.5],b:[.5,.5],t:'F'}],{under:(c,T)=>{const b=bbL();c.strokeStyle='#e9ebf4';c.lineWidth=1;const s=1/g;for(let x=-.5;x<=.5001;x+=s){c.beginPath();c.moveTo(...T([x,b[1]]));c.lineTo(...T([x,b[3]]));c.moveTo(...T([b[0],x]));c.lineTo(...T([b[2],x]));c.stroke()}},over:(c,T)=>{c.strokeStyle='#f08c00';c.lineWidth=2.5;for(const b of bad){c.beginPath();c.arc(...T(b.p),7,0,7);c.stroke()}if(pe&&pe.b){c.strokeStyle='#15193a';c.setLineDash([5,4]);for(const[a,b]of mirr(pe.a,pe.b)){c.beginPath();c.moveTo(...T(a));c.lineTo(...T(b));c.stroke()}c.setLineDash([])}const h=pe?.b||pe?.a;if(h){c.fillStyle='#15193a';c.beginPath();c.arc(...T(h),5,0,7);c.fill()}}})}
+const bbL=()=>L.reduce((a,s)=>[Math.min(a[0],s.a[0],s.b[0]),Math.min(a[1],s.a[1],s.b[1]),Math.max(a[2],s.a[0],s.b[0]),Math.max(a[3],s.a[1],s.b[1])],[-.5,-.5,.5,.5]);
+const mirr=(a,b)=>{const m=$('mir').value,x=p=>[-p[0],p[1]],y=p=>[p[0],-p[1]],d=p=>[p[1],p[0]],o=[[a,b]];if(m==='x')o.push([x(a),x(b)]);if(m==='4')o.push([x(a),x(b)],[y(a),y(b)],[x(y(a)),x(y(b))]);if(m==='d')o.push([d(a),d(b)]);const s=new Set;return o.filter(([p,q])=>{const k=[p,q].map(z=>z.map(v=>v.toFixed(5)).join()).sort().join('|');return!s.has(k)&&s.add(k)})};
+const edP=e=>{const b=$('ed').getBoundingClientRect();return $('ed')._inv(e.clientX-b.left,e.clientY-b.top)};
+function edSnap(p){const k=$('ed')._k,g=+$('grid').value;let b=null,bd=13/k;if(CG)for(const v of CG.V){const d=Math.hypot(v[0]-p[0],v[1]-p[1]);if(d<bd){bd=d;b=v}}const q=p.map(x=>Math.round((x+.5)*g)/g-.5),d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(b&&bd<=d+1e-9)return b.slice();return $('csnap').value==='grid'||!b?q:b.slice()}
+function angSnap(a,p){const t=Math.round(Math.atan2(p[1]-a[1],p[0]-a[0])/(Math.PI/8))*Math.PI/8,u=[Math.cos(t),Math.sin(t)],l=(p[0]-a[0])*u[0]+(p[1]-a[1])*u[1];let b=null,bd=1/0;for(const s of L){const e=[s.b[0]-s.a[0],s.b[1]-s.a[1]],D=u[0]*e[1]-u[1]*e[0];if(Math.abs(D)<1e-9)continue;const w=[s.a[0]-a[0],s.a[1]-a[1]],r=(w[0]*e[1]-w[1]*e[0])/D,q=(w[0]*u[1]-w[1]*u[0])/D;if(r>1e-4&&q>-1e-6&&q<1+1e-6&&Math.abs(r-l)<bd){bd=Math.abs(r-l);b=r}}return b==null?null:[a[0]+u[0]*b,a[1]+u[1]*b]}
+const nearSeg=p=>{let b=-1,bd=14/$('ed')._k;CG.E.forEach((e,i)=>{const a=CG.V[e.a],c=CG.V[e.b],dx=c[0]-a[0],dy=c[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy))),d=Math.hypot(a[0]+dx*t-p[0],a[1]+dy*t-p[1]);if(d<bd){bd=d;b=i}});return b};
+const edit=l=>{hist.push(L);if(hist.length>60)hist.shift();$('pat').value='';setL(l);save()};const fromG=()=>CG.E.map(e=>({a:CG.V[e.a],b:CG.V[e.b],t:e.t,ang:e.ang}));
+$('ed').addEventListener('pointerdown',e=>{$('ed').setPointerCapture(e.pointerId);const p=edP(e);if(pen==='del'||pen==='flip'){const i=nearSeg(p);if(i<0)return;const l=fromG(),s=l[i];if(pen==='flip'){if(s.t==='M'||s.t==='V'||s.t==='F'){l[i]={...s,t:s.t==='M'?'V':'M',ang:s.t==='F'?-180:-s.ang};edit(l)}}else{if(CG.E[i].f.length<2){toast('That is the edge of the sheet.');return}l.splice(i,1);edit(l)}return}pe={a:edSnap(p)};drawEd()});
+$('ed').addEventListener('pointermove',e=>{if(!pe||!e.buttons)return;const p=edP(e);pe.b=$('csnap').value==='ang'?angSnap(pe.a,p):edSnap(p);if(pe.b&&Math.hypot(pe.b[0]-pe.a[0],pe.b[1]-pe.a[1])<1e-4)pe.b=null;drawEd()});
+$('ed').addEventListener('pointerup',()=>{const q=pe;pe=null;if(q?.b)edit([...fromG(),...mirr(q.a,q.b).map(([a,b])=>({a,b,t:pen,ang:pen==='M'?-180:pen==='V'?180:0}))]);else drawEd()});
+$('ed').addEventListener('pointercancel',()=>{pe=null;drawEd()});
+const PATS={...PATTERNS,prelim:['Preliminary base',()=>modelCP('prelim')],bird:['Bird base',()=>modelCP('bird')],blank:['Blank square',()=>{const p=PAPERS.square;return p.map((a,i)=>({a,b:p[(i+1)%4],t:'B'}))}]};
+function modelCP(k){const m=MODELS[k];let s=Fold.sheet(PAPERS[m.paper]);for(const st of m.steps)s=Fold.apply(s,scriptOp(s,st)).S;const c=Math.SQRT1_2,r=p=>[(p[0]-p[1])*c,(p[0]+p[1])*c];return Fold.toCP(s).map(l=>({...l,a:r(l.a),b:r(l.b)}))}
+/* file formats */
+const seg=(a,b,t,ang)=>({a,b,t,ang});
+function readCP(s){const o=[];for(const l of s.split('\n')){const t=l.trim().split(/\s+/).map(Number);if(t.length>=5&&t.every(x=>!isNaN(x)))o.push(seg([t[1],t[2]],[t[3],t[4]],{1:'B',2:'M',3:'V'}[t[0]]||'F'))}return o}
+function readFold(j){j=JSON.parse(j);let f=j;if(!f.vertices_coords&&j.file_frames)f=j.file_frames.find(x=>x.vertices_coords)||j;if(!f.vertices_coords||!f.edges_vertices)throw 0;return f.edges_vertices.map(([a,b],i)=>{const t=(f.edges_assignment||[])[i]||'F',g=(f.edges_foldAngle||[])[i];return seg(f.vertices_coords[a].slice(0,2),f.vertices_coords[b].slice(0,2),t==='C'?'B':'BMV'.includes(t)?t:'F',g||undefined)})}
+function readSVG(s){const doc=new DOMParser().parseFromString(s,'image/svg+xml');if(doc.querySelector('parsererror')||!doc.documentElement)throw 0;const svg=document.importNode(doc.documentElement,true);qa('script,foreignObject,image,use,style,animate,set',svg).forEach(x=>x.remove());const all=[svg,...qa('*',svg)];all.forEach(x=>[...x.attributes].forEach(a=>{if(/^on|href/i.test(a.name))x.removeAttribute(a.name)}));const css={};qa('style',doc.documentElement).forEach(x=>{for(const m of x.textContent.matchAll(/\.([\w-]+)[^{]*\{([^}]*)\}/g)){const c=/stroke\s*:\s*([^;]+)/.exec(m[2]);if(c)css[m[1]]=c[1].trim()}});const box=document.createElement('div');box.style.cssText='position:fixed;left:-9999px;top:0;width:900px;height:900px;visibility:hidden';box.append(svg);document.body.append(box);const cx=document.createElement('canvas').getContext('2d'),o=[];
+ const kind=el=>{let c='',op=1;for(let x=el;x&&x!==box;x=x.parentElement){const st=x.style?.stroke||x.getAttribute('stroke')||css[(x.getAttribute('class')||'').split(/\s+/)[0]];if(!c&&st)c=st;const q=x===el?(x.style?.strokeOpacity||x.getAttribute('stroke-opacity')||x.style?.opacity||x.getAttribute('opacity')):null;if(q)op=+q}if(!c||c==='none')return null;cx.fillStyle='#000';cx.fillStyle=c;const h=cx.fillStyle,[r,g,b]=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));const t=r>150&&g<120&&b<120?'M':b>120&&r<120&&g<170?'V':r<90&&g<90&&b<90?'B':'F';return{t,ang:t==='M'?-180*op:t==='V'?180*op:undefined}};
+ for(const el of qa('line,polyline,polygon,rect,path',svg)){const k=kind(el);if(!k)continue;const m=el.getCTM?.()||svg.createSVGMatrix(),T=(x,y)=>[m.a*x+m.c*y+m.e,-(m.b*x+m.d*y+m.f)],n=a=>+(el.getAttribute(a)||0),add=(P,cl)=>{for(let i=0;i+1<P.length+(cl?1:0);i++)o.push(seg(T(...P[i]),T(...P[(i+1)%P.length]),k.t,k.ang))};const tg=el.tagName;if(tg==='line')add([[n('x1'),n('y1')],[n('x2'),n('y2')]]);else if(tg==='rect'){const[x,y,w,h]=['x','y','width','height'].map(n);add([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],1)}else if(tg==='path'){let P=[],c=[0,0],s0=[0,0];const fl=()=>{if(P.length>1)add(P);P=[]};for(const mm of(el.getAttribute('d')||'').matchAll(/([a-zA-Z])([^a-zA-Z]*)/g)){let C=mm[1];const v=(mm[2].match(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi)||[]).map(Number),rel=C===C.toLowerCase(),U=C.toUpperCase();if(U==='Z'){P.push(s0);fl();c=s0;P=[c];continue}const st={M:2,L:2,H:1,V:1,C:6,S:4,Q:4,T:2,A:7}[U]||2;for(let i=0;i+st<=v.length;i+=st){const w=v.slice(i,i+st);let q=U==='H'?[rel?c[0]+w[0]:w[0],c[1]]:U==='V'?[c[0],rel?c[1]+w[0]:w[0]]:[w[st-2]+(rel?c[0]:0),w[st-1]+(rel?c[1]:0)];if(U==='M'&&i===0){fl();s0=q;P=[q]}else P.push(q);c=q}}fl()}else{const v=(el.getAttribute('points')||'').match(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi)?.map(Number)||[],P=[];for(let i=0;i+1<v.length;i+=2)P.push([v[i],v[i+1]]);add(P,tg==='polygon')}}box.remove();return o}
+const outFold=(g,n)=>JSON.stringify({file_spec:1.1,file_creator:'Origami fold studio',file_title:n,file_classes:['singleModel'],frame_classes:['creasePattern'],vertices_coords:g.V.map(p=>p.map(x=>+x.toFixed(8))),edges_vertices:g.E.map(e=>[e.a,e.b]),edges_assignment:g.E.map(e=>e.t),edges_foldAngle:g.E.map(e=>e.t==='M'||e.t==='V'?+(e.ang).toFixed(3):0),faces_vertices:g.F});
+const outSVG=g=>{const k=200,q=p=>[(p[0]+.75)*k,(.75-p[1])*k].map(x=>x.toFixed(3));return`<svg xmlns="http://www.w3.org/2000/svg" width="300mm" height="300mm" viewBox="0 0 300 300">${g.E.map(e=>{const a=q(g.V[e.a]),b=q(g.V[e.b]);return`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${{B:'#000000',M:'#ff0000',V:'#0000ff',F:'#ffff00'}[e.t]}" stroke-width=".6"${e.t==='M'||e.t==='V'?` stroke-opacity="${(Math.abs(e.ang)/180).toFixed(3)}"`:''}/>`}).join('')}</svg>`};
+const outCP=g=>g.E.map(e=>[{B:1,M:2,V:3,F:4}[e.t],...[...g.V[e.a],...g.V[e.b]].map(x=>(x*400).toFixed(6))].join(' ')).join('\n')+'\n';
+function outSTL(T){const b=new ArrayBuffer(84+T.length*50),d=new DataView(b);d.setUint32(80,T.length,true);T.forEach((t,i)=>{let o=84+i*50;const n=V3.norm(V3.cross(V3.sub(t[1],t[0]),V3.sub(t[2],t[0])));for(const v of[n,...t])for(const x of v){d.setFloat32(o,x,true);o+=4}});return b}
+/* ---------- 3D model ---------- */
+let raw=null,low=null,net=null,nd=null,page=0,mname='heart',mt=0;const mo=()=>{const[W,Ht]=$('pgs').value.split('x').map(Number);return{W,H:Ht,tab:+$('tabw').value,margin:10,scale:+$('size').value,mirror:$('mirr').checked}};
+function setRaw(M,n){const w=Mesh.weld(M.V,M.F);if(w.F.length<4)throw 0;raw=w;mname=n;const mx=Math.min(600,w.F.length);$('mname').textContent=`${n}: ${w.F.length.toLocaleString()} triangles.`;buildLow()}
+function buildLow(){low=Mesh.orient(Mesh.decimate(raw,+$('faces').value));buildNet()}
+function buildNet(){const o=mo();let r=Mesh.unfold(low,o),big='';if(!r){let s=o.scale;while(!r&&s>5){s*=.92;r=Mesh.unfold(low,{...o,scale:s})}if(!r){toast('This model cannot be laid out on that page.');return}big=`Some panels are larger than the page, so the model was reduced to ${Math.round(s)} mm. Use more triangles or a bigger page to go larger.`}net=r;nd=Mesh.draw(r,o);page=Math.min(page,nd.length-1);const gl=r.cuts.filter(c=>c.no).length,op=r.cuts.length-gl;
+ $('mst').innerHTML=`<b>${r.isl.length}</b>piece${r.isl.length>1?'s':''} on <b>${r.pages}</b>page${r.pages>1?'s':''}`;$('mnote').textContent=[`${low.F.length} triangles, ${gl} edges to glue.`,r.noTab?`${r.noTab} edges have no room for a tab; join those with tape from inside.`:'',low.parts>1?`The model has ${low.parts} separate shells, each built on its own.`:'',op?`${op} open edges have nothing to join.`:'',low.F.length>250?'That is a long build. Fewer triangles make an easier first model.':'',big].filter(Boolean).join(' ');drawPage();drawNet()}
+function drawPage(){const o=mo(),cv=$('pgv'),w=cv.clientWidth||300,k=w/o.W,d=2;cv.width=w*d;cv.height=o.H*k*d;cv.style.height=o.H*k+'px';const c=cv.getContext('2d');c.setTransform(d*k,0,0,-d*k,0,o.H*k*d);c.clearRect(0,0,o.W,o.H);const P=nd[page];c.fillStyle='#e2e3ea';for(const t of P.glue){c.beginPath();t.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.fill()}for(const[l,s,h]of[[P.cut,'#15193a',[]],[P.m,'#d2331f',[3,1,.5,1]],[P.v,'#2350c4',[2,1.4]]]){c.strokeStyle=s;c.lineWidth=.45;c.setLineDash(h);c.beginPath();for(const[a,b]of l){c.moveTo(...a);c.lineTo(...b)}c.stroke()}$('po').textContent=`Page ${page+1} of ${nd.length}`;$('pp').disabled=!page;$('pn').disabled=page>=nd.length-1}
+function drawNet(){if(!net||mode!=='model')return;const t=$('net').value/100,o=mo(),s=1-t,sc=.78/net.S,np=net.pages,cols=Math.ceil(Math.sqrt(np*1.6)),rows=Math.ceil(np/cols),g=14,k0=Math.min(1.25/(cols*(o.W+g)*sc),1.15/(rows*(o.H+g)*sc),1.4);
+ const lay=(I,rp)=>{const f=net.pose[I.id].f,pg=net.pose[I.id].page,cx=(pg%cols-(cols-1)/2)*(o.W+g)-o.W/2,cy=-((pg/cols|0)-(rows-1)/2)*(o.H+g)-o.H/2;const O=f([0,0]),X=f([1,0]),Y=f([0,1]);const L0={R:[X[0]-O[0],Y[0]-O[0],0,X[1]-O[1],Y[1]-O[1],0,0,0,1],t:[(O[0]+cx)*k0,(O[1]+cy)*k0,0]};const P=net.placed[I.faces[0]].P,c=[(P[0][0]+P[1][0]+P[2][0])/3,(P[0][1]+P[1][1]+P[2][1])/3],c0=Fold.at(rp,c),lc=V3.add(Fold.app(L0.R,[c[0]*k0,c[1]*k0,0]),L0.t);const m4=(R)=>new THREE.Matrix4().set(R[0],R[1],R[2],0,R[3],R[4],R[5],0,R[6],R[7],R[8],0,0,0,0,1),qa0=new THREE.Quaternion().setFromRotationMatrix(m4(rp.R)),ql=new THREE.Quaternion().setFromRotationMatrix(m4(L0.R));const e=s*s*(3-2*s),C=ql.multiply(qa0.invert()),q=new THREE.Quaternion().slerp(C,e),E=new THREE.Matrix4().makeRotationFromQuaternion(q).elements,kk=1+(k0-1)*e,R=[E[0],E[4],E[8],E[1],E[5],E[9],E[2],E[6],E[10]].map(x=>x*kk),tc=V3.add(V3.mul(c0,1-e),V3.mul(lc,e));return{R,t:V3.sub(tc,Fold.app(R,c0))}};
+ const T=Mesh.pose(net,t,lay),p=[],n=[],l=[];const sk=new Set;net.E.forEach((e,i)=>{if(net.joined.has(i)&&Math.abs(e.ang)<.017)for(const z of[e.x,e.y])sk.add(z.f*3+z.k)});net.placed.forEach((q,f)=>{const Q=q.P.map(x=>V3.mul(Fold.at(T[f],x),sc)),N=V3.norm(Fold.nrm(T[f]));p.push(...Q.flat());n.push(...N,...N,...N);Q.forEach((a,k)=>{if(sk.has(f*3+k))return;const b=Q[(k+1)%3];l.push(...V3.add(a,V3.mul(N,.0006)),...V3.add(b,V3.mul(N,.0006)))})});setGeo(p,n,l);$('neto').textContent=$('net').value+'%'}
+const script=u=>new Promise((y,n)=>{const s=document.createElement('script');s.src=u;s.onload=y;s.onerror=n;document.head.append(s)});
+async function openModel(f){const x=f.name.split('.').pop().toLowerCase(),b=await f.arrayBuffer();let M;if(x==='obj')M=Mesh.parseOBJ(new TextDecoder().decode(b));else if(x==='stl')M=Mesh.parseSTL(b);else{const U='https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/';M={V:[],F:[]};const take=(g,m)=>{const p=g.attributes.position,o=M.V.length,v=new THREE.Vector3;for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);if(m)v.applyMatrix4(m);M.V.push(v.toArray())}const ix=g.index,c=ix?ix.count:p.count;for(let i=0;i+2<c;i+=3)M.F.push([0,1,2].map(k=>o+(ix?ix.getX(i+k):i+k)))};if(x==='ply'){if(!THREE.PLYLoader)await script(U+'PLYLoader.js');take(new THREE.PLYLoader().parse(b))}else{if(!THREE.GLTFLoader)await script(U+'GLTFLoader.js');const g=await new Promise((y,n)=>new THREE.GLTFLoader().parse(x==='gltf'?new TextDecoder().decode(b):b,'',y,n));g.scene.updateMatrixWorld(true);g.scene.traverse(o=>{if(o.isMesh)take(o.geometry,o.matrixWorld)})}}setRaw(M,f.name)}
+/* ---------- saving ---------- */
+let dl=null;window.claude?.use?.('downloads').then(d=>dl=d,()=>{});
+async function out(name,data,type='application/octet-stream'){try{if(dl){await dl.save({filename:name,data});return}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4e3)}catch(e){if(e?.code!=='declined')toast('The file could not be saved here. Open the page in a browser and try again.')}}
+const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'origami';const tris=()=>{const p=geo.attributes.position.array,o=[];for(let i=0;i<p.length;i+=9)o.push([0,3,6].map(k=>[p[i+k]*150,p[i+k+1]*150,p[i+k+2]*150]));return o};
+const X={'hand-json':()=>out(slug(H.name)+'.json',JSON.stringify({app:'fold-studio',name:H.name,paper:H.paper,base:H.base,flip:H.flip,ops:H.ops})),'hand-svg':()=>out('crease-pattern.svg',outSVG(Fold.planar(Fold.toCP(S())))),'hand-fold':()=>{out('crease-pattern.fold.json',outFold(Fold.planar(Fold.toCP(S())),H.name));toast('Saved as JSON. Rename it to end in .fold for other origami programs.')},stl:()=>out('folded.stl',outSTL(tris())),png:()=>{R3.render(scene,cam);R3.domElement.toBlob(b=>out('origami.png',b))},'cp-fold':()=>{out('crease-pattern.fold.json',outFold(CG,'Crease pattern'));toast('Saved as JSON. Rename it to end in .fold for other origami programs.')},'cp-svg':()=>out('crease-pattern.svg',outSVG(CG)),'cp-cp':()=>{out('crease-pattern.cp.txt',outCP(CG));toast('Saved as text. Rename it to end in .cp for Oriedita or ORIPA.')},'m-pdf':()=>out(slug(mname.replace(/\.\w+$/,''))+'-papercraft.pdf',new Blob([Mesh.pdf(nd,mo())])),'m-svg':()=>out(`page-${page+1}.svg`,Mesh.svg(nd[page],mo())),'m-stl':()=>out('low-poly.stl',outSTL(low.F.map(f=>f.map(v=>V3.mul(low.V[v],net.S)))))};
+qa('[data-x]').forEach(b=>b.onclick=()=>X[b.dataset.x]());
+let sT=0;const save=()=>{clearTimeout(sT);sT=setTimeout(()=>{try{localStorage.setItem('fold-studio-1',JSON.stringify({h:{name:H.name,paper:H.paper,base:H.base,flip:H.flip,ops:H.ops},cur,L:hist.length?L:null,col}))}catch(e){}},300)};
+/* ---------- wiring ---------- */
+function setMode(m){mode=m;document.body.dataset.mode=m;qa('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===m));qa('[data-p]').forEach(d=>d.hidden=d.dataset.p!==m);$('bar').lastElementChild.hidden=m!=='hand';qa('[data-tool]').forEach(b=>b.hidden=m!=='hand');toast();showGuide();paint();anim=null;playing=false;$('side').scrollTop=0;size();
+ if(m==='hand'){view(H.view||'low');refresh()}if(m==='cp'){view('iso',1);if(!L.length)setL(normL(PATTERNS.miura[1]()));else{drawEd()}simOn=1;hint('Folding every crease at once','Drag to turn the paper. Use the slider to fold and unfold.')}if(m==='model'){view('low',1);hint('From 3D model to flat pieces','Use the slider to watch the pieces fold up.');if(!raw){setRaw(Mesh.SAMPLES.heart[1](),'Heart');press('samples','heart')}else{drawPage();drawNet()}}}
+qa('#tabs button').forEach(b=>b.onclick=()=>{const g=b.dataset.t;setMode(g)});
+qa('[data-view]').forEach(b=>b.onclick=()=>view(b.dataset.view));
+qa('[data-tool]').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;hsel=null;live=false;if(tool!=='hinge'){$('ang').min=5;setAng(opt.ang)}qa('[data-tool]').forEach(x=>x.setAttribute('aria-pressed',x===b));showGuide();ui()});
+$('preset').innerHTML='<option value="">Choose</option>'+Object.entries(MODELS).map(([k,m])=>`<option value="${k}">${m.name}</option>`).join('');
+$('preset').onchange=e=>{if(e.target.value){loadModel(e.target.value);view(H.view||'low');save()}$('sheet').value=''};$('sheet').onchange=e=>{if(e.target.value){load({paper:e.target.value,name:'New sheet'});view('front');$('preset').value='';e.target.value='';save()}};
+qa('#place button').forEach(b=>b.onclick=()=>{const o=opt.place;opt.place=b.dataset.v;press('place',opt.place);redo1()});qa('#layers [data-v]').forEach(b=>b.onclick=()=>{opt.layers=b.dataset.v;press('layers',opt.layers);redo1()});
+$('swap').onclick=()=>{if(!live)return toast('Make a fold first, then swap which side moves.');redo1(d=>{d.m=V3.mul(d.m,-1);const c=cur;cur--;d.g=sideFace(d.p,d.m,d.n)||d.g;cur=c})};
+$('ango').onchange=()=>{const g=$('ango'),v=Math.max(+$('ang').min,Math.min(180,Math.round(+g.value||0)));g.value=v;$('ang').value=v;$('ang').oninput({target:$('ang')})};
+$('ang').oninput=e=>{const v=+e.target.value;$('ango').value=v;if(tool==='hinge'){if(hsel)setHinge(v);return}opt.ang=v;redo1()};
+$('undo').onclick=()=>{playing=false;goto(cur-1)};$('redo').onclick=()=>{playing=false;if(cur<H.ops.length)play1(cur+1,400,()=>{refresh();save()})};$('time').oninput=e=>{playing=false;goto(+e.target.value)};
+$('play').onclick=()=>{if(playing){playing=false;ui();return}playing=true;live=false;if(cur>=H.ops.length){cur=0;refresh();view(0,1,1)}ui();run()};
+addEventListener('keydown',e=>{if(/INPUT|SELECT/.test(e.target.tagName)&&e.target.type!=='range')return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();if(mode==='cp')$('cundo').click();else if(mode==='hand')(e.shiftKey?$('redo'):$('undo')).click()}if(e.key==='Escape'&&D){D=null;ctl.enabled=true;refresh()}if(e.key==='Enter'&&e.target.id==='ango')e.target.blur()});
+const SW=[['#e2402b','Vermilion'],['#f2a7b8','Cherry'],['#f3c433','Gold'],['#2f9e7a','Jade'],['#5a3d8f','Murasaki'],['#f7f4ea','White'],['#23252e','Ink']];$('cols').innerHTML=SW.map(([c,n])=>`<button style="background:${c}" data-c="${c}" aria-label="${n}" title="${n}"></button>`).join('')+'<input type="color" id="colf" aria-label="Front colour" title="Front colour"><input type="color" id="colb" aria-label="Back colour" title="Back colour"><button id="flipc" style="width:auto;border-radius:4px;padding:0 12px;background:var(--fill)">Swap sides</button>';
+const colU=()=>{paint();$('colf').value=col.front;$('colb').value=col.back;qa('#cols [data-c]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===col.front));save()};$('flipc').onclick=()=>{H.flip=!H.flip;colU()};qa('#cols [data-c]').forEach(b=>b.onclick=()=>{col.front=b.dataset.c;if(col.front==='#f7f4ea')col.back='#d9d2c0';else col.back='#fffaf0';colU()});$('colf').oninput=e=>{col.front=e.target.value;colU()};$('colb').oninput=e=>{col.back=e.target.value;colU()};
+const file=(id,fn)=>$(id).onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{await fn(f);toast()}catch(x){toast(x?.fold?x.message:`Could not read ${f.name}. Check that it is a supported file.`)}};
+file('openp',async f=>{const j=JSON.parse(await f.text());if(!Array.isArray(j.ops))throw 0;const old=H,oc=cur;try{load({name:String(j.name||'My model'),paper:j.paper,base:j.base||null,flip:!!j.flip,ops:j.ops})}catch(e){H=old;cur=oc;refresh();throw e}save()});
+file('openc',async f=>{const s=await f.text(),x=f.name.toLowerCase();let l=/\.svg$/.test(x)||/^\s*<(\?xml|svg)/.test(s)?readSVG(s):/^\s*\{/.test(s)?readFold(s):readCP(s);if(l.length<3)throw 0;l=l.filter(q=>[...q.a,...q.b].every(isFinite));hist.push(L);$('pat').value='';setL(normL(l));save()});
+file('openm',async f=>{press('samples','');await openModel(f);view('low',1)});
+$('tosim').onclick=()=>{const l=normL(Fold.toCP(S()));if(!l.some(x=>x.t==='M'||x.t==='V'))return toast('Make at least one fold first.');hist.push(L);setMode('cp');$('pat').value='';setL(l)};
+$('pat').innerHTML='<option value="">Custom</option>'+Object.entries(PATS).map(([k,p])=>`<option value="${k}">${p[0]}</option>`).join('');$('pat').value='miura';$('pat').onchange=e=>{const p=PATS[e.target.value];if(p){hist.push(L);$('pct').value=60;sl();setL(normL(p[1]()))}};
+$('grid').onchange=$('mir').onchange=drawEd;qa('#pen button').forEach(b=>b.onclick=()=>{pen=b.dataset.v;press('pen',pen)});$('cundo').onclick=()=>{if(hist.length){const l=hist.pop();if(l.length)setL(l)}};
+const sl=()=>{$('pcto').textContent=$('pct').value+'%';$('stiffo').textContent=$('stiff').value/10;$('faceo').textContent=$('face').value/10;if(sim){sim.kc=$('stiff').value/10;sim.kf=$('face').value/10}simOn=1};$('pct').oninput=$('stiff').oninput=$('face').oninput=sl;$('strain').onchange=()=>{simOn=1;drawSim()};sl();
+$('tohand').onclick=()=>{try{Fold.flatFold(CG);const b=fromG();if(!b.some(x=>x.t==='M'||x.t==='V'))return toast('Draw some creases first.');const b0=b;setMode('hand');load({name:'Folded from a pattern',base:b0});view('front');save()}catch(e){if(!e.fold)throw e;toast(e.message)}};
+$('samples').innerHTML=Object.entries(Mesh.SAMPLES).map(([k,s])=>`<button data-v="${k}" aria-pressed="false">${s[0]}</button>`).join('');qa('#samples button').forEach(b=>b.onclick=()=>{const s=Mesh.SAMPLES[b.dataset.v];$('faces').value=s[2];press('samples',b.dataset.v);setRaw(s[1](),s[0]);ml()});
+const ml=()=>{$('faceso').textContent=$('faces').value;$('sizeo').textContent=$('size').value+' mm'};ml();$('faces').oninput=()=>{ml();clearTimeout(mt);mt=setTimeout(buildLow,180)};$('size').oninput=()=>{ml();clearTimeout(mt);mt=setTimeout(buildNet,180)};$('pgs').onchange=$('tabw').onchange=$('mirr').onchange=()=>buildNet();$('net').oninput=drawNet;$('pp').onclick=()=>{page--;drawPage()};$('pn').onclick=()=>{page++;drawPage()};
+const rp=new ResizeObserver(()=>{if(mode==='hand'&&H.st.length)drawCPV();if(mode==='cp')drawEd();if(mode==='model'&&nd)drawPage()});rp.observe($('side'));
+function frame(){requestAnimationFrame(frame);if(mode==='guide'||!R3)return;camTween();if(anim){const t=Math.min(1,(performance.now()-anim.t0)/anim.ms);if(t>=1){const d=anim.done;anim=null;drawHand(S());d?.()}else drawHand(anim.r.S,animOf(anim.r,t))}if(mode==='cp'&&!window.__hold)tick();ctl.update();if(dirty){dirty=false;R3.render(scene,cam)}}
+/* start */
+let sv=null;try{sv=JSON.parse(localStorage.getItem('fold-studio-1'))}catch(e){}
+if(sv?.col)col=sv.col;let okd=false;if(sv?.h?.ops?.length)try{load(sv.h,sv.cur);okd=true}catch(e){}if(!okd){loadModel('crane');$('preset').value='crane'}if(Array.isArray(sv?.L)&&sv.L.length)try{setL(sv.L);$('pat').value='';setGeo([],[],[])}catch(e){L=[]}
+colU();setMode('hand');requestAnimationFrame(frame);
+window.__t={pick,drawHand,ctl,get H(){return H},get cur(){return cur},S,scr,get sim(){return sim},view,cam};}
+
+</script></body></html>

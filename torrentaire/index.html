@@ -1,0 +1,2510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Torrentaire — a water-physics roguelike</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --slate:#121b1a; --slate-2:#1a2523; --iron:#222d2b; --iron-hi:#34433f;
+  --verd:#5fae97; --verd-hi:#b7ecd9; --brass:#d6aa4f; --brass-hi:#fbe7a6; --brass-lo:#8a6420;
+  --water:#4cc3ff; --water-lo:#0f3654; --ember:#ff7a3d; --ember-lo:#5a1a08; --bone:#ece4cf; --bone-dim:#b9b2a0;
+  --slab:"Alfa Slab One", Georgia, serif; --sans:Barlow, system-ui, sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:radial-gradient(120% 90% at 50% 0%,#1a2725 0%,#0c1312 70%);color:var(--bone);font:500 15px/1.45 var(--sans);overflow:hidden}
+button{font:600 14px/1 var(--sans);color:var(--bone);background:linear-gradient(#2b3835,#1d2725);border:1px solid #445550;border-radius:8px;padding:9px 12px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--brass);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--brass-hi);outline-offset:2px}
+#app{display:flex;height:100%;gap:22px;padding:16px;justify-content:center}
+#board{flex:0 1 auto;height:100%;aspect-ratio:2/3;max-width:calc(100vw - 360px);display:flex;align-items:center;justify-content:center}
+#cv{border-radius:16px;box-shadow:0 0 0 2px #2a1a0c,0 0 0 5px #8a6420,0 0 0 6px #3d2a0c,0 30px 80px rgba(0,0,0,.65);touch-action:none;display:block}
+
+/* control panel: one cast-iron plate, sections divided by brass rules */
+#panel{width:316px;flex:0 0 316px;overflow-y:auto;padding:22px 22px 18px;border-radius:16px;position:relative;
+  background:linear-gradient(160deg,#25312e 0%,#1a2422 45%,#141c1b 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),inset 0 0 0 1px #2f3d3a,0 20px 60px rgba(0,0,0,.5)}
+#panel::before,#panel::after{content:"";position:absolute;width:7px;height:7px;border-radius:50%;background:radial-gradient(circle at 35% 35%,var(--brass-hi),var(--brass-lo));top:10px;left:10px;box-shadow:282px 0 0 0 #a07a2c}
+#panel::after{top:auto;bottom:10px}
+.rule{height:1px;margin:13px 0;background:linear-gradient(90deg,transparent,var(--brass-lo) 20%,var(--brass) 50%,var(--brass-lo) 80%,transparent)}
+h1{font:400 34px/1 var(--slab);margin:0;letter-spacing:.5px;color:var(--bone);text-shadow:0 2px 0 #0a100f,0 0 18px rgba(76,195,255,.18)}
+.tag{margin:6px 0 0;color:var(--bone-dim);font-size:14px}
+
+.gauge{display:grid;grid-template-columns:58px 1fr;gap:16px;align-items:stretch}
+.glass{position:relative;height:212px;border-radius:29px;background:linear-gradient(90deg,rgba(255,255,255,.05),rgba(255,255,255,.12) 30%,rgba(255,255,255,.02) 60%,rgba(0,0,0,.25));
+  box-shadow:inset 0 0 0 2px rgba(183,236,217,.25),0 0 0 4px #6e5020,0 0 0 5px #2c1f0a;overflow:hidden}
+.glass .fill{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(90deg,#0d4c7d,#2a9ae0 40%,#7fd6ff 55%,#1f7cc0);transition:height .35s ease-out}
+.glass .fill::before{content:"";position:absolute;left:-50%;width:200%;top:-6px;height:12px;border-radius:45%;background:#8fdcff;opacity:.85;animation:slosh 2.6s ease-in-out infinite}
+.glass.over .fill{background:linear-gradient(90deg,#7a5a10,#e8b84a 40%,#fff0b0 55%,#c8952a)}
+.glass.over .fill::before{background:#fff0b0}
+.glass .mark{position:absolute;left:-2px;right:-2px;bottom:80%;height:3px;background:var(--brass);box-shadow:0 0 0 1px #3d2a0c,0 0 10px rgba(214,170,79,.6)}
+.glass .mark::after{content:"";position:absolute;right:-4px;top:-4px;border:5px solid transparent;border-right-color:var(--brass)}
+.glass .ticks{position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent 0 20px,rgba(236,228,207,.18) 20px 21px);mask:linear-gradient(90deg,#000 0 18%,transparent 18%)}
+@keyframes slosh{0%,100%{transform:translateX(-6%) rotate(-1.5deg)}50%{transform:translateX(6%) rotate(1.5deg)}}
+.readout{margin:0;display:flex;flex-direction:column;justify-content:space-between}
+.readout div{display:flex;flex-direction:column}
+.readout dt{color:var(--bone-dim);font-size:13px}
+.readout dd{margin:0;font:400 22px/1.1 var(--slab)}
+#target{color:var(--brass-hi)}
+#pours{display:flex;gap:6px;padding-top:4px}
+.drop{width:15px;height:20px;background:radial-gradient(circle at 40% 60%,#b8ecff,#2a9ae0 55%,#0d4c7d);clip-path:path('M7.5 0C7.5 0 15 10 15 13A7.5 7.5 0 0 1 0 13C0 10 7.5 0 7.5 0Z')}
+.drop.used{background:#2b3836}
+
+.calc{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px}
+.plaque{border-radius:10px;padding:8px 6px 6px;text-align:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.12),inset 0 -2px 0 rgba(0,0,0,.35)}
+.plaque span{display:block;font:400 26px/1.05 var(--slab);transition:transform .12s}
+.plaque small{display:block;font-size:12px;opacity:.75;margin-top:2px}
+.plaque.pts{background:linear-gradient(#174a72,var(--water-lo));color:#a8e4ff}
+.plaque.mult{background:linear-gradient(#7c2a0e,var(--ember-lo));color:#ffd2b8}
+.plaque.bump span{transform:scale(1.12)}
+.times{font:400 22px var(--slab);color:var(--bone-dim)}
+.pscore{text-align:center;margin:10px 0 14px;font-size:14px;color:var(--bone-dim);min-height:20px}
+.pscore b{font:400 18px var(--slab);color:var(--bone)}
+
+.valve{width:100%;padding:15px 12px 13px;border:none;border-radius:12px;color:#2a1a06;
+  background:linear-gradient(180deg,var(--brass-hi),var(--brass) 45%,#a87c2c);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -3px 0 rgba(0,0,0,.25),0 6px 16px rgba(0,0,0,.4);
+  font:400 22px/1 var(--slab);letter-spacing:.5px}
+.valve small{display:block;font:600 12px var(--sans);margin-top:4px;opacity:.75}
+.valve:hover:not(:disabled){filter:brightness(1.07);color:#2a1a06}
+.valve:active:not(:disabled){transform:translateY(1px)}
+.valve:disabled{background:linear-gradient(#3a4643,#283230);color:var(--bone-dim);opacity:1;box-shadow:inset 0 0 0 1px #445550}
+.ctrls{display:grid;grid-template-columns:auto 1fr 1fr;gap:8px;margin-top:10px}
+.ctrls button{font-size:13px;padding:8px 10px}
+
+#info{min-height:88px;font-size:14px}
+.iname{font:400 19px/1.15 var(--slab)}
+.irar{font-size:13px;margin:2px 0 6px}
+.idesc{color:#d6cfbd}
+.ihint{color:var(--bone-dim)}
+.istat{margin-top:8px;font-size:14px}
+.istat b{font:400 15px var(--slab)}
+.blue{color:#a8e4ff}.red{color:#ffb08a}
+.iboost{color:var(--brass-hi);font-weight:700;margin-top:4px}
+.ibtns{display:flex;gap:6px;margin-top:10px}.ibtns button{flex:1;font-size:13px;padding:7px}
+
+h2{font:400 15px/1 var(--slab);margin:0 0 8px;color:var(--bone-dim)}
+#ledger{list-style:none;margin:0;padding:0;font-size:13px}
+#ledger li{display:grid;grid-template-columns:1fr auto auto;gap:10px;padding:3px 0;border-bottom:1px dashed rgba(236,228,207,.08)}
+#ledger li .n{color:#d6cfbd;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ledger .empty{color:var(--bone-dim);display:block;border:0}
+.meta{display:flex;justify-content:space-between;color:var(--bone-dim);font-size:13px;margin-top:14px}
+.meta b{color:var(--bone);font-weight:700}
+
+/* overlays */
+.modal{position:fixed;inset:0;background:rgba(5,9,8,.8);display:none;align-items:center;justify-content:center;z-index:10}
+.modal.show{display:flex}
+.sheet{background:linear-gradient(160deg,#25312e,#151d1c);border-radius:18px;padding:26px;max-width:780px;width:calc(100% - 28px);max-height:calc(100% - 28px);overflow:auto;
+  box-shadow:inset 0 0 0 1px #34433f,0 0 0 4px #6e5020,0 0 0 5px #2c1f0a,0 40px 100px rgba(0,0,0,.7)}
+.sheet h2{font-size:28px;color:var(--bone);text-align:center;margin-bottom:4px}
+.sheet .sub{text-align:center;color:var(--bone-dim);margin:0 0 18px}
+#cards{display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
+.card{width:220px;border-radius:14px;padding:0 0 14px;cursor:pointer;text-align:left;font:inherit;color:inherit;position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;
+  background:linear-gradient(#202b29,#172020);border:1px solid #3a4945;box-shadow:0 10px 26px rgba(0,0,0,.45);transition:transform .14s ease,box-shadow .14s ease}
+.card:hover,.card:focus-visible{transform:translateY(-5px);box-shadow:0 16px 34px rgba(0,0,0,.55),0 0 0 2px var(--rc)}
+.card .strip{height:6px;background:var(--rc)}
+.card .tile{margin:12px 12px 10px;height:120px;border-radius:10px;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 50% 40%,#2c3b38,#141c1b 75%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.05),inset 0 0 30px color-mix(in srgb,var(--rc) 25%,transparent)}
+.card .body{padding:0 14px}
+.cname{font:400 19px/1.15 var(--slab)}
+.crar{font-size:13px;color:var(--rc);margin:3px 0 7px;font-weight:600}
+.cdesc{font-size:14px;color:#d6cfbd;line-height:1.4}
+.chips{display:flex;gap:5px;flex-wrap:wrap;margin-top:9px}
+.chip{font-size:12px;padding:2px 8px;border-radius:20px;background:rgba(255,255,255,.06);color:var(--bone-dim)}
+.key{position:absolute;top:14px;right:12px;font:400 12px var(--slab);color:var(--bone-dim);background:rgba(0,0,0,.4);border-radius:6px;padding:3px 7px}
+.mrow{display:flex;gap:10px;justify-content:center;margin-top:20px;flex-wrap:wrap}
+.mrow .primary{background:linear-gradient(180deg,var(--brass-hi),var(--brass) 45%,#a87c2c);color:#2a1a06;border:none;font:400 17px var(--slab);padding:12px 22px}
+
+#title .sheet{max-width:560px;text-align:center;padding:40px 30px 30px}
+.logo{font:400 clamp(44px,9vw,74px)/1 var(--slab);margin:0;letter-spacing:1px;
+  background:linear-gradient(180deg,#d8f4ff 0%,#7fd6ff 38%,#1f88d0 60%,#0d4c7d 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 3px 0 #06121c) drop-shadow(0 0 22px rgba(76,195,255,.25))}
+.logo-sub{font-size:17px;color:var(--bone);margin:14px 0 4px}
+.best{color:var(--brass-hi);font-size:14px;min-height:20px;margin-bottom:6px}
+#help .sheet{max-width:640px;font-size:15px;line-height:1.55}
+#help ul{padding-left:20px;margin:10px 0}
+#help li{margin:4px 0}
+kbd{font:600 12px var(--sans);background:#2b3835;border:1px solid #445550;border-bottom-width:2px;border-radius:5px;padding:1px 6px}
+#end .sheet{max-width:460px;text-align:center}
+.summary{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.summary div{background:rgba(0,0,0,.25);border-radius:10px;padding:10px}
+.summary dt{font-size:13px;color:var(--bone-dim)}.summary dd{margin:2px 0 0;font:400 22px var(--slab)}
+.mvp{list-style:none;padding:0;margin:8px 0 0;text-align:left}
+.mvp li{display:flex;justify-content:space-between;padding:5px 2px;border-bottom:1px dashed rgba(236,228,207,.1)}
+@media (prefers-reduced-motion:reduce){.glass .fill::before{animation:none}.card,.glass .fill{transition:none}}
+@media (max-width:600px){
+  .sheet{padding:18px 14px}.sheet h2{font-size:23px}
+  .card{width:100%;flex-direction:row;padding:0}
+  .card .strip{width:6px;height:auto;flex:none}
+  .card .tile{width:84px;height:84px;margin:10px;flex:none}
+  .card .tile canvas{width:76px!important;height:76px!important}
+  .card .body{padding:10px 12px 12px 0}
+  .card .key{display:none}
+  .cdesc{font-size:13px}
+}
+@media (max-width:860px){html,body{overflow:auto}#app{flex-direction:column;align-items:center;height:auto;min-height:100%}#board{height:auto;width:100%;max-width:100%}#panel{width:100%;flex:none}#panel::before,#panel::after{box-shadow:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <main id="board"><canvas id="cv" aria-label="Game board"></canvas></main>
+  <aside id="panel">
+    <h1>Torrentaire</h1>
+    <p class="tag">Fill the gauge to the brass line before your pours run out.</p>
+    <div class="rule"></div>
+    <div class="gauge">
+      <div class="glass" id="glass" role="img" aria-label="Round progress"><div class="fill" id="glassFill"></div><div class="ticks"></div><div class="mark"></div></div>
+      <dl class="readout">
+        <div><dt>Round</dt><dd id="round"></dd></div>
+        <div><dt>Target</dt><dd id="target"></dd></div>
+        <div><dt>Banked this round</dt><dd id="rscore"></dd></div>
+        <div><dt>Pours left</dt><dd id="pours"></dd></div>
+      </dl>
+    </div>
+    <div class="rule"></div>
+    <div class="calc">
+      <div class="plaque pts" id="ptsBox"><span id="pts">0</span><small>points</small></div>
+      <span class="times">×</span>
+      <div class="plaque mult" id="multBox"><span id="mult">1.00</span><small>mult</small></div>
+    </div>
+    <div class="pscore" id="pscore"></div>
+    <button id="pourBtn" class="valve">Pour</button>
+    <div class="ctrls"><button id="speedBtn" title="Fast-forward (F)">1×</button><button id="muteBtn">Sound on</button><button id="helpBtn">How to play</button></div>
+    <div class="rule"></div>
+    <section id="info" aria-live="polite"></section>
+    <div class="rule"></div>
+    <section><h2>Last pour</h2><ol id="ledger"><li class="empty">Pour to see which modules earned what.</li></ol></section>
+    <footer class="meta"><span>Droplets per pour <b id="drops"></b></span><span>Rerolls <b id="rerolls"></b></span></footer>
+  </aside>
+</div>
+
+<div class="modal show" id="title"><div class="sheet">
+  <p class="logo">Torrentaire</p>
+  <p class="logo-sub">Build a waterworks. Every drop that touches your machinery scores.</p>
+  <p class="best" id="bestLine"></p>
+  <div class="mrow"><button class="primary" id="startBtn">Start a run</button><button id="titleHelp">How to play</button></div>
+</div></div>
+
+<div class="modal" id="draft"><div class="sheet"><h2 id="draftTitle">Choose a module</h2><p class="sub" id="draftSub"></p><div id="cards"></div><div class="mrow"><button id="rerollBtn">Reroll</button><button id="skipBtn">Skip for a reroll</button></div></div></div>
+
+<div class="modal" id="end"><div class="sheet"><h2 id="endTitle"></h2><p class="sub" id="endSub"></p>
+  <dl class="summary" id="summary"></dl>
+  <h3 style="font:400 15px var(--slab);color:var(--bone-dim);margin:16px 0 0;text-align:left">Hardest-working modules</h3><ol class="mvp" id="mvp"></ol>
+  <div class="mrow"><button id="contBtn">Keep going (endless)</button><button class="primary" id="againBtn">New run</button></div></div></div>
+
+<div class="modal" id="help"><div class="sheet"><h2>How to play</h2>
+<p>Each pour, the faucet releases a stream of water that runs down the board into the copper basins. Arrange modules so the water splashes, boils, rains and spins its way through as many of them as possible.</p>
+<ul>
+<li><b class="blue">Points</b> come from the basins (the number on each plate, per droplet) and from modules the water touches.</li>
+<li><b class="red">Mult</b> comes from special modules. A pour scores points × mult.</li>
+<li>You get 3 pours per round to fill the gauge to the brass line. Clear it early and each unused pour becomes a reroll.</li>
+<li>After each round, pick 1 of 3 modules. Chain them: hot plate → boiling pot → steam → rain cloud → lightning rod.</li>
+<li>The faucet snaps to columns. While you build, the dotted trail shows where the stream will flow.</li>
+</ul>
+<p><b>Controls:</b> drag the faucet to aim, drag modules to move or swap them, <kbd>R</kbd> / right-click / scroll to rotate, <kbd>Space</kbd> to pour, <kbd>F</kbd> to fast-forward, <kbd>Del</kbd> to sell the selected module, <kbd>1</kbd>–<kbd>3</kbd> to pick a card.</p>
+<div class="mrow"><button class="primary" id="helpClose">Got it</button></div></div></div>
+<script>
+// ===================== ENGINE: particle fluid + colliders =====================
+const WW = 640, WH = 960, CELL = 80, COLS = 8, ROWS = 8, GY0 = 150;
+const FUN_Y = 862, COLLECT_Y = 936, NF = 5, FW = WW / NF;
+const MAXP = 3400;
+const SUB = 3;                 // substeps per frame
+const G = 0.028;               // px/step^2
+const H = 12, H2 = H * H;      // interaction radius
+const PR = 2.6;                // particle collision radius
+const MAXV = 5.2;              // px/step
+let COH = 0.2;
+let K = 0.2, KN = 0.6, RHO0 = 2.6, VISC = 0.06;
+const WATER = 0, STEAM = 1, ICE = 2;
+const F_GOLD = 1, F_RAIN = 2, F_RAINBOW = 4, F_DUP = 8, F_RAIN2 = 16, F_SPRAY = 64;
+
+const P = {
+  n: 0, nextId: 1,
+  x: new Float32Array(MAXP), y: new Float32Array(MAXP),
+  px: new Float32Array(MAXP), py: new Float32Array(MAXP),
+  vx: new Float32Array(MAXP), vy: new Float32Array(MAXP),
+  heat: new Float32Array(MAXP), life: new Float32Array(MAXP),
+  t: new Uint8Array(MAXP), fl: new Uint8Array(MAXP), rec: new Uint8Array(MAXP),
+  dead: new Uint8Array(MAXP), id: new Int32Array(MAXP), tc: new Uint8Array(MAXP), lm: new Int32Array(MAXP), boil: new Uint8Array(MAXP),
+};
+function addP(x, y, vx, vy, type, flags) {
+  if (P.n >= MAXP) return -1;
+  const i = P.n++;
+  P.x[i] = x; P.y[i] = y; P.vx[i] = vx; P.vy[i] = vy; P.px[i] = x - vx; P.py[i] = y - vy;
+  P.t[i] = type || 0; P.fl[i] = flags || 0; P.heat[i] = 0; P.life[i] = 0; P.rec[i] = 0;
+  P.dead[i] = 0; P.id[i] = P.nextId++; P.tc[i] = 0; P.lm[i] = 0; P.boil[i] = 0;
+  return i;
+}
+function killP(i) { P.dead[i] = 1; }
+function compactP() {
+  let j = 0;
+  for (let i = 0; i < P.n; i++) {
+    if (P.dead[i]) continue;
+    if (i !== j) {
+      P.x[j] = P.x[i]; P.y[j] = P.y[i]; P.px[j] = P.px[i]; P.py[j] = P.py[i];
+      P.vx[j] = P.vx[i]; P.vy[j] = P.vy[i]; P.heat[j] = P.heat[i]; P.life[j] = P.life[i];
+      P.t[j] = P.t[i]; P.fl[j] = P.fl[i]; P.rec[j] = P.rec[i]; P.id[j] = P.id[i]; P.tc[j] = P.tc[i]; P.lm[j] = P.lm[i]; P.boil[j] = P.boil[i];
+    }
+    P.dead[j] = 0; j++;
+  }
+  P.n = j;
+}
+
+// ---- spatial hash
+const GC = Math.ceil(WW / H) + 1, GR = Math.ceil((WH + 120) / H) + 1, GOFF = 60;
+const gStart = new Int32Array(GC * GR + 1), gIdx = new Int32Array(MAXP), gCur = new Int32Array(GC * GR + 1), pCell = new Int32Array(MAXP);
+function cellOf(x, y) {
+  let cx = (x / H) | 0, cy = ((y + GOFF) / H) | 0;
+  if (cx < 0) cx = 0; else if (cx >= GC) cx = GC - 1;
+  if (cy < 0) cy = 0; else if (cy >= GR) cy = GR - 1;
+  return cy * GC + cx;
+}
+let gridN = 0;
+function buildGrid() {
+  gStart.fill(0);
+  const n = P.n; gridN = n;
+  for (let i = 0; i < n; i++) { const c = cellOf(P.x[i], P.y[i]); pCell[i] = c; gStart[c + 1]++; }
+  for (let c = 0; c < GC * GR; c++) gStart[c + 1] += gStart[c];
+  gCur.set(gStart);
+  for (let i = 0; i < n; i++) gIdx[gCur[pCell[i]]++] = i;
+}
+
+// neighbor scratch
+const nbJ = new Int32Array(256), nbQ = new Float32Array(256), nbX = new Float32Array(256), nbY = new Float32Array(256);
+
+function viscosity() {
+  const { x, y, vx, vy, t } = P;
+  for (let i = 0; i < gridN; i++) {
+    if (t[i] === STEAM) continue;
+    const xi = x[i], yi = y[i];
+    const cx = (xi / H) | 0, cy = ((yi + GOFF) / H) | 0;
+    let sw = 0, sx = 0, sy = 0;
+    for (let yy = cy - 1; yy <= cy + 1; yy++) {
+      if (yy < 0 || yy >= GR) continue;
+      for (let xx = cx - 1; xx <= cx + 1; xx++) {
+        if (xx < 0 || xx >= GC) continue;
+        const c = yy * GC + xx;
+        for (let k = gStart[c], e = gStart[c + 1]; k < e; k++) {
+          const j = gIdx[k]; if (j === i || t[j] === STEAM) continue;
+          const dx = x[j] - xi, dy = y[j] - yi, d2 = dx * dx + dy * dy;
+          if (d2 >= H2) continue;
+          const q = 1 - Math.sqrt(d2) / H;
+          sw += q; sx += q * vx[j]; sy += q * vy[j];
+        }
+      }
+    }
+    if (sw > 0) {
+      const a = VISC * (t[i] === ICE ? 0.3 : 1);
+      vx[i] += a * (sx / sw - vx[i]); vy[i] += a * (sy / sw - vy[i]);
+    }
+  }
+}
+
+function relax() {
+  const { x, y, t } = P;
+  const n = P.n;
+  for (let i = 0; i < n; i++) {
+    const ti = t[i];
+    const xi = x[i], yi = y[i];
+    const cx = (xi / H) | 0, cy = ((yi + GOFF) / H) | 0;
+    let rho = 0, rhoN = 0, m = 0;
+    for (let yy = cy - 1; yy <= cy + 1; yy++) {
+      if (yy < 0 || yy >= GR) continue;
+      for (let xx = cx - 1; xx <= cx + 1; xx++) {
+        if (xx < 0 || xx >= GC) continue;
+        const c = yy * GC + xx;
+        for (let k = gStart[c], e = gStart[c + 1]; k < e; k++) {
+          const j = gIdx[k]; if (j === i) continue;
+          if ((t[j] === STEAM) !== (ti === STEAM)) continue;
+          const dx = x[j] - xi, dy = y[j] - yi, d2 = dx * dx + dy * dy;
+          if (d2 >= H2 || d2 < 1e-8) continue;
+          const d = Math.sqrt(d2), q = 1 - d / H;
+          rho += q * q; rhoN += q * q * q;
+          if (m < 256) { nbJ[m] = j; nbQ[m] = q; nbX[m] = dx / d; nbY[m] = dy / d; m++; }
+        }
+      }
+    }
+    let Pp, PN;
+    if (ti === STEAM) { Pp = 0.02 * Math.max(0, rho - 1); PN = 0.08 * rhoN; }
+    else { Pp = K * (rho - RHO0); if (Pp < 0) Pp *= COH; PN = KN * rhoN; }
+    let dxi = 0, dyi = 0;
+    for (let a = 0; a < m; a++) {
+      const j = nbJ[a], q = nbQ[a];
+      let D = (Pp * q + PN * q * q) * 0.5;
+      if ((ti === ICE || t[j] === ICE)) { D = PN * q * q * 0.9 + Math.max(0, Pp * q) * 0.5; }
+      const ux = nbX[a] * D, uy = nbY[a] * D;
+      x[j] += ux; y[j] += uy; dxi -= ux; dyi -= uy;
+    }
+    x[i] += dxi; y[i] += dyi;
+  }
+}
+
+// ---- colliders
+// seg: {k:0, ax,ay,bx,by, ux,uy,nx,ny,len, r, e,f,bounce, m}
+// circ: {k:1, x,y,r, e,f, m}
+function mkSeg(ax, ay, bx, by, th, o) {
+  const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1;
+  return { k: 0, ax, ay, bx, by, ux: dx / len, uy: dy / len, nx: -dy / len, ny: dx / len, len, r: th + PR,
+    e: o && o.e != null ? o.e : 0.15, f: o && o.f != null ? o.f : 0.03, bounce: o && o.bounce || 0, tag: o && o.tag, m: null };
+}
+function mkCirc(x, y, rad, o) {
+  return { k: 1, x, y, r: rad + PR, e: o && o.e != null ? o.e : 0.2, f: o && o.f != null ? o.f : 0.03, bounce: o && o.bounce || 0, tag: o && o.tag, m: null };
+}
+
+let hitCB = null; // function(collider, i, impact)
+function setHit(f) { hitCB = f; }
+function respond(i, nx, ny, vx0, vy0, c, sx, sy) {
+  // vx0,vy0: velocity before projection; sx,sy surface velocity
+  const ti = P.t[i];
+  let rvx = vx0 - sx, rvy = vy0 - sy;
+  const vn = rvx * nx + rvy * ny;
+  let impact = 0;
+  if (vn < 0) {
+    impact = -vn;
+    const tx = rvx - vn * nx, ty = rvy - vn * ny;
+    let e = c.e, f = c.f;
+    if (ti === ICE) { e = Math.max(e, 0.35); f *= 0.3; }
+    else if (ti === STEAM) { e = 0; f = 0.25; }
+    let vnOut = -vn * e;
+    if (c.bounce && ti !== STEAM) vnOut = Math.max(vnOut, c.bounce);
+    rvx = tx * (1 - f) + nx * vnOut; rvy = ty * (1 - f) + ny * vnOut;
+  }
+  P.px[i] = P.x[i] - (rvx + sx); P.py[i] = P.y[i] - (rvy + sy);
+  if (c.m && hitCB) hitCB(c, i, impact, nx, ny);
+}
+function collideCirc(i, c, cx, cy, rad) {
+  const dx = P.x[i] - cx, dy = P.y[i] - cy, d2 = dx * dx + dy * dy;
+  if (d2 >= rad * rad) return false;
+  let d = Math.sqrt(d2), nx, ny;
+  if (d < 1e-6) { nx = 0; ny = -1; d = 0; } else { nx = dx / d; ny = dy / d; }
+  const vx0 = P.x[i] - P.px[i], vy0 = P.y[i] - P.py[i];
+  P.x[i] = cx + nx * rad; P.y[i] = cy + ny * rad;
+  let sx = 0, sy = 0;
+  if (c.m && c.m.surfV) { const s = c.m.surfV(c.m, P.x[i], P.y[i]); sx = s[0]; sy = s[1]; }
+  respond(i, nx, ny, vx0, vy0, c, sx, sy);
+  return true;
+}
+function collideSeg(i, c) {
+  const x = P.x[i], y = P.y[i];
+  const rx = x - c.ax, ry = y - c.ay;
+  const tp = rx * c.ux + ry * c.uy;
+  if (tp < -c.r || tp > c.len + c.r) return false;
+  if (tp >= 0 && tp <= c.len) {
+    const s = rx * c.nx + ry * c.ny;
+    const sp = (P.px[i] - c.ax) * c.nx + (P.py[i] - c.ay) * c.ny;
+    let side;
+    if (Math.abs(s) < c.r) side = sp > 0 ? 1 : sp < 0 ? -1 : (s >= 0 ? 1 : -1);
+    else if ((s > 0) !== (sp > 0) && Math.abs(sp) < c.r + MAXV * 1.5) side = sp > 0 ? 1 : -1; // tunneled
+    else return false;
+    // if previous was deep on other side (particle was pushed by fluid) prefer current side when near
+    if (Math.abs(sp) < c.r * 0.5 && Math.abs(s) < c.r) side = s >= 0 ? 1 : -1;
+    const vx0 = x - P.px[i], vy0 = y - P.py[i];
+    const push = side * c.r - s;
+    P.x[i] = x + push * c.nx; P.y[i] = y + push * c.ny;
+    let sx = 0, sy = 0;
+    if (c.m && c.m.surfV) { const sv = c.m.surfV(c.m, P.x[i], P.y[i]); sx = sv[0]; sy = sv[1]; }
+    respond(i, c.nx * side, c.ny * side, vx0, vy0, c, sx, sy);
+    return true;
+  }
+  if (tp < 0) return collideCirc(i, c, c.ax, c.ay, c.r);
+  return collideCirc(i, c, c.bx, c.by, c.r);
+}
+function collide(i, c) { return c.k === 0 ? collideSeg(i, c) : collideCirc(i, c, c.x, c.y, c.r); }
+
+
+// ===================== WORLD: modules, scoring, simulation step =====================
+const rnd = (a, b) => a + Math.random() * (b - a);
+const W = {
+  mods: [], grid: new Array(COLS * ROWS).fill(null), cellMods: [],
+  points: 0, mult: 1, frame: 0, step: 0,
+  faucetX: 280, pourSize: 480, emitted: 0, emitting: false, emitAcc: 0,
+  funnels: [1, 2, 3, 2, 1], funnelAcc: [0, 0, 0, 0, 0], funnelFlash: [0, 0, 0, 0, 0], funnelStat: 0,
+  popups: [], sparks: [], spray: [], shake: 0, dividers: [], bodies: [], sfx: () => { }, uid: 1,
+};
+for (let i = 0; i < COLS * ROWS; i++) W.cellMods.push([]);
+for (let k = 1; k < NF; k++) W.dividers.push(mkSeg(k * FW, FUN_Y, k * FW, WH + 40, 3, { e: 0.1 }));
+W.dividers.push(mkSeg(7, -100, 7, WH + 40, 2, { e: 0.1 }), mkSeg(WW - 7, -100, WW - 7, WH + 40, 2, { e: 0.1 }));
+
+function tf(m, lx, ly) { const c = Math.cos(m.rot), s = Math.sin(m.rot); return [m.cx + c * lx - s * ly, m.cy + s * lx + c * ly]; }
+function itf(m, x, y) { const c = Math.cos(m.rot), s = Math.sin(m.rot), dx = x - m.cx, dy = y - m.cy; return [c * dx + s * dy, -s * dx + c * dy]; }
+
+function buildCols(m) {
+  const d = m.def; m.cols = [];
+  if (!d.cols) return;
+  const mx = m.mir || 1; // mirrored modules flip their geometry left-right
+  for (const L of d.cols(m)) {
+    let c;
+    if (L.k === 0) { const a = tf(m, L.ax * mx, L.ay), b = tf(m, L.bx * mx, L.by); c = mkSeg(a[0], a[1], b[0], b[1], L.th, L.o); }
+    else { const a = tf(m, L.x * mx, L.y); c = mkCirc(a[0], a[1], L.r, L.o); }
+    c.m = m; m.cols.push(c);
+  }
+}
+function cellIndex(c, r) { return r * COLS + c; }
+function placeModule(def, c, r, rotIdx) {
+  const m = { def, c, r, rotIdx: rotIdx != null ? rotIdx : (def.defRot || 0), id: W.uid++, st: {}, cols: [], boost: 1, stat: 0, statM: 0, accP: 0, accM: 0, flash: 0, seen: new Map(), total: 0 };
+  m.surfV = def.surfV || null;
+  setModPos(m, c, r);
+  if (def.init) def.init(m);
+  W.mods.push(m); W.grid[cellIndex(c, r)] = m;
+  rebuildLayout();
+  return m;
+}
+function setModPos(m, c, r) {
+  m.c = c; m.r = r; m.cx = c * CELL + CELL / 2; m.cy = GY0 + r * CELL + CELL / 2;
+  m.rot = m.def.rotSteps && !m.def.mirror ? m.rotIdx * Math.PI * 2 / m.def.rotSteps : 0;
+  m.mir = m.def.mirror && m.rotIdx ? -1 : 1;
+}
+function moveModule(m, c, r) { W.grid[cellIndex(m.c, m.r)] = null; setModPos(m, c, r); W.grid[cellIndex(c, r)] = m; rebuildLayout(); }
+function rotateModule(m, dir) { if (!m.def.rotSteps) return; m.rotIdx = (m.rotIdx + (dir || 1) + m.def.rotSteps) % m.def.rotSteps; setModPos(m, m.c, m.r); rebuildLayout(); }
+function removeModule(m) { W.grid[cellIndex(m.c, m.r)] = null; W.mods.splice(W.mods.indexOf(m), 1); rebuildLayout(); }
+// Plinko pegs fill every empty cell (like Ballionaire's board); a module replaces the pegs in its cell.
+const PINDEF = { key: 'pin', name: 'Peg', pin: true };
+W.pins = [];
+W.pins = [];
+function rebuildLayout() {
+  for (const l of W.cellMods) l.length = 0;
+  for (const m of W.mods) {
+    buildCols(m);
+    // boosts from amplifiers
+    m.boost = 1;
+    for (const o of W.mods) if (o !== m && o.def.key === 'amp' && Math.abs(o.c - m.c) <= 1 && Math.abs(o.r - m.r) <= 1) m.boost *= 2;
+    // reach AABB
+    let x0 = m.cx - CELL / 2 - 8, x1 = m.cx + CELL / 2 + 8, y0 = m.cy - CELL / 2 - 8, y1 = m.cy + CELL / 2 + 8;
+    if (m.def.reach) { // zone extends beyond cell (local rect) -> world aabb
+      const [a, b, c2, d] = m.def.reach;
+      for (const [lx, ly] of [[a, b], [c2, b], [a, d], [c2, d]]) { const p = tf(m, lx, ly); x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
+    }
+    const c0 = Math.max(0, Math.floor(x0 / CELL)), c1 = Math.min(COLS - 1, Math.floor(x1 / CELL));
+    const r0 = Math.max(0, Math.floor((y0 - GY0) / CELL)), r1 = Math.min(ROWS - 1, Math.floor((y1 - GY0) / CELL));
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) W.cellMods[cellIndex(c, r)].push(m);
+  }
+}
+
+// ---- scoring
+function pts(m, a) { a *= m.boost; W.points += a; m.stat += a; m.accP += a; m.flash = 1; }
+function mult(m, a) { a *= m.boost; W.mult += a; m.statM += a; m.accM += a; m.flash = 1; m.pulse = Math.min(1, (m.pulse || 0) + 0.5 + a * 2); }
+function once(m, i, cool) {
+  const k = P.id[i], last = m.seen.get(k);
+  if (last !== undefined && (cool < 0 || W.frame - last < cool)) return false;
+  m.seen.set(k, W.frame); return true;
+}
+// like once(), but a droplet may re-trigger this module at most `max` times per pour
+function rep(m, i, cool, max) {
+  if (!once(m, i, cool)) return false;
+  if (!m.cnt) m.cnt = new Map();
+  const k = P.id[i], n = (m.cnt.get(k) || 0) + 1; m.cnt.set(k, n); return n <= max;
+}
+// a droplet can be boiled into steam at most twice per pour (stops boil/condense/rain loops)
+function canBoil(i) { return P.boil[i] < 2; }
+function toSteam(i) { P.boil[i]++; P.t[i] = STEAM; P.life[i] = 0; P.vy[i] = -1.2 - Math.random(); P.vx[i] *= 0.3; P.heat[i] = 1; }
+function toWater(i) { P.t[i] = WATER; P.heat[i] = 0; P.life[i] = 0; }
+function spark(x, y, col, n) { for (let k = 0; k < (n || 6); k++) W.sparks.push({ x, y, vx: rnd(-2, 2), vy: rnd(-2.5, 1), life: 1, col }); }
+
+function touch(i, m) { P.fl[i] |= 32; if (P.lm[i] !== m.id && m.def.key !== 'rock') { P.lm[i] = m.id; if (P.tc[i] < 255) P.tc[i]++; } }
+// purely visual spray when water strikes something hard
+function sprayAt(x, y, nx, ny, n, sp) {
+  for (let k = 0; k < n && W.spray.length < 320; k++) {
+    const a = Math.atan2(ny, nx) + rnd(-0.9, 0.9), v = sp * rnd(0.4, 1.1);
+    W.spray.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(0.5, 0.9), r: rnd(0.8, 1.8), col: Math.random() < 0.5 ? '#d8f2ff' : '#8fd4ff' });
+  }
+}
+setHit((c, i, imp, nx, ny) => { if (imp > 1.8 && P.t[i] !== STEAM && Math.random() < 0.22) sprayAt(P.x[i], P.y[i], nx, ny, 2, 0.8 + imp * 0.35); touch(i, c.m); const d = c.m.def; if (d.onHit) d.onHit(c.m, i, imp, nx, ny); });
+
+function pourStart() {
+  W.points = 0; W.mult = 1; W.emitted = 0; W.emitting = true; W.emitAcc = 0; W.funnelStat = 0;
+  P.n = 0; W.bodies = [];
+  for (const m of W.mods) { m.stat = 0; m.statM = 0; m.accP = 0; m.accM = 0; m.seen.clear(); if (m.cnt) m.cnt.clear(); if (m.def.pourStart) m.def.pourStart(m); }
+}
+function pourEnd() {
+  for (const m of W.mods) if (m.def.pourEnd) m.def.pourEnd(m);
+  for (const m of W.mods) { m.total = (m.total || 0) + m.stat; m.totalM = (m.totalM || 0) + m.statM; }
+  flushPopups(true);
+}
+
+function boardCell(x, y) {
+  const c = Math.floor(x / CELL), r = Math.floor((y - GY0) / CELL);
+  if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return -1;
+  return r * COLS + c;
+}
+function inZone(m, lx, ly) {
+  const z = m.def.zone;
+  if (!z) return false;
+  if (z.c) { const dx = lx - z.c[0], dy = ly - z.c[1]; return dx * dx + dy * dy < z.c[2] * z.c[2]; }
+  if (z.r) return lx > z.r[0] && lx < z.r[2] && ly > z.r[1] && ly < z.r[3];
+  if (z.f) return z.f(m, lx, ly);
+  return false;
+}
+
+function emit() {
+  if (!W.emitting) return;
+  W.emitAcc += W.pourSize / (5.5 * 60 * SUB); // pour lasts ~5.5s
+  while (W.emitAcc >= 1 && W.emitted < W.pourSize) {
+    W.emitAcc -= 1;
+    const k = W.emitted % 2 ? 2.3 : -2.3;
+    addP(W.faucetX + k + rnd(-0.3, 0.3), 84, rnd(-0.02, 0.02), 1.3, WATER, 0);
+    W.emitted++;
+  }
+  if (W.emitted >= W.pourSize) W.emitting = false;
+}
+
+function substep(first) {
+  W.step++;
+  emit();
+  buildGrid();
+  if (first) viscosity();
+  const n = P.n;
+  // forces + zones
+  for (let i = 0; i < n; i++) {
+    if (P.dead[i]) continue;
+    const t = P.t[i];
+    if (t === STEAM) {
+      P.vy[i] -= 0.022; P.vx[i] *= 0.985; P.vy[i] *= 0.985; P.vx[i] += rnd(-0.05, 0.05);
+      P.life[i]++;
+      if (P.life[i] > 1500 || P.y[i] < -10) { killP(i); continue; }
+    } else {
+      P.vy[i] += G;
+      if (t === WATER && P.heat[i] > 0) P.heat[i] = Math.max(0, P.heat[i] - 0.0004);
+    }
+    const bc = boardCell(P.x[i], P.y[i]);
+    if (bc >= 0) {
+      const list = W.cellMods[bc];
+      for (let k = 0; k < list.length; k++) {
+        const m = list[k]; if (!m.def.onZone) continue;
+        const q = itf(m, P.x[i], P.y[i]), lx = q[0] * (m.mir || 1), ly = q[1];
+        if (inZone(m, lx, ly)) { touch(i, m); m.def.onZone(m, i, lx, ly); if (P.dead[i]) break; }
+      }
+    }
+  }
+  // integrate
+  for (let i = 0; i < P.n; i++) {
+    P.px[i] = P.x[i]; P.py[i] = P.y[i];
+    let vx = P.vx[i], vy = P.vy[i];
+    const sp = vx * vx + vy * vy;
+    if (sp > MAXV * MAXV) { const f = MAXV / Math.sqrt(sp); vx *= f; vy *= f; }
+    P.x[i] += vx; P.y[i] += vy;
+  }
+  relax();
+  // collisions
+  const N = P.n;
+  for (let i = 0; i < N; i++) {
+    if (P.dead[i]) continue;
+    const x = P.x[i], y = P.y[i];
+    const bc = boardCell(x, y);
+    if (bc >= 0) {
+      const list = W.cellMods[bc];
+      for (let k = 0; k < list.length; k++) { const cs = list[k].cols; for (let q = 0; q < cs.length; q++) collide(i, cs[q]); }
+    }
+    for (let k = 0; k < W.bodies.length; k++) { const b = W.bodies[k], dx = P.x[i] - b.x, dy = P.y[i] - b.y, R = b.r + PR; if (dx * dx + dy * dy < R * R) collideBody(i, b); }
+    if (P.y[i] > FUN_Y - 12 || P.x[i] < 16 || P.x[i] > WW - 16) for (const d of W.dividers) collide(i, d);
+    if (P.y[i] > COLLECT_Y && P.t[i] !== STEAM) collect(i);
+    if (P.y[i] > WH + 30) killP(i);
+  }
+  // velocities
+  for (let i = 0; i < P.n; i++) {
+    P.vx[i] = P.x[i] - P.px[i]; P.vy[i] = P.y[i] - P.py[i];
+  }
+  stepBodies();
+  for (const m of W.mods) if (m.def.update) m.def.update(m);
+  compactP();
+}
+function collect(i) {
+  let k = Math.floor(P.x[i] / FW); if (k < 0) k = 0; if (k >= NF) k = NF - 1;
+  let v = W.funnels[k];
+  if (P.fl[i] & F_GOLD) v *= 3;
+  if (P.t[i] === ICE) v *= 2;
+  W.collected = (W.collected || 0) + 1; if (P.tc[i]) W.touched = (W.touched || 0) + 1; W.chain = (W.chain || 0) + P.tc[i];
+  W.points += v; W.funnelAcc[k] += v; W.funnelStat += v; W.funnelFlash[k] = 1;
+  if (W.funnelLevel) W.funnelLevel[k] = Math.min(54, W.funnelLevel[k] + 0.07);
+  if (Math.random() < 0.08) sprayAt(P.x[i], WH - 8 - (W.funnelLevel ? W.funnelLevel[k] : 0), 0, -1, 2, 1.6);
+  if (P.fl[i] & F_RAINBOW) { W.mult += 0.01; W.funnelStatM = (W.funnelStatM || 0) + 0.01; }
+  killP(i);
+}
+function frameStep() {
+  W.frame++;
+  for (let s = 0; s < SUB; s++) substep(s === 0);
+  for (const m of W.mods) { m.flash *= 0.9; m.pulse = (m.pulse || 0) * 0.86; if (m.def.frame) m.def.frame(m); }
+  for (let k = 0; k < NF; k++) W.funnelFlash[k] *= 0.92;
+  tickFx();
+  if (W.frame % 15 === 0) flushPopups(false);
+}
+// cosmetic particles, popups and shake; runs every frame whether or not water is flowing
+function tickFx() {
+  for (const s of W.sparks) { s.x += s.vx; s.y += s.vy; s.vy += 0.12; s.life -= 0.03; }
+  W.sparks = W.sparks.filter(s => s.life > 0);
+  for (const s of W.spray) { s.x += s.vx; s.y += s.vy; s.vy += 0.16; s.life -= 0.035; }
+  W.spray = W.spray.filter(s => s.life > 0);
+  for (const p of W.popups) { p.y -= 0.45; p.life -= 0.012; if (p.bump) p.bump *= 0.8; }
+  W.popups = W.popups.filter(p => p.life > 0);
+  W.shake *= 0.86;
+}
+function fmt(v) {
+  if (v >= 1e9) return (v / 1e9).toFixed(2) + 'B';
+  if (v >= 1e6) return (v / 1e6).toFixed(2) + 'M';
+  if (v >= 1e4) return (v / 1e3).toFixed(1) + 'K';
+  return Math.round(v).toLocaleString();
+}
+// one rising pill per module that ticks up while it's still fresh, instead of a new pill every flush
+function popup(owner, slot, x, y, val, fmtV, col, kind) {
+  const live = owner[slot];
+  if (live && live.life > 0.5 && W.popups.includes(live)) { live.val += val; live.txt = fmtV(live.val); live.life = Math.max(live.life, 0.85); live.bump = 1; return; }
+  const p = { x, y, val, txt: fmtV(val), col, life: kind === 'm' ? 1.2 : 1, kind, bump: 0 }; W.popups.push(p); owner[slot] = p;
+}
+const fmtP = v => '+' + fmt(v), fmtM = v => '+' + v.toFixed(2) + '×';
+function flushPopups(all) {
+  for (const m of W.mods) {
+    if (m.accP >= 1 || (all && m.accP > 0)) { popup(m, '_pp', m.cx + rnd(-6, 6), m.cy - 30, m.accP, fmtP, '#a8e4ff', 'p'); m.accP = 0; W.sfx('pts'); }
+    if (m.accM > 0.005) { popup(m, '_pm', m.cx + rnd(-6, 6), m.cy - 10, m.accM, fmtM, '#ffd2b8', 'm'); m.accM = 0; W.sfx('mult'); }
+  }
+  if (!W._fp) W._fp = [{}, {}, {}, {}, {}];
+  for (let k = 0; k < NF; k++) if (W.funnelAcc[k] > 0) { popup(W._fp[k], 'p', k * FW + FW / 2, FUN_Y + 14, W.funnelAcc[k], fmtP, '#a8e4ff', 'p'); W.funnelAcc[k] = 0; }
+}
+
+// ---- aim preview: trace a few test droplets through the static colliders (no scoring, no fluid)
+function tracePreview() {
+  const paths = [], saveN = P.n, saveCB = hitCB; hitCB = null; P.n = 0;
+  for (let q = 0; q < 9; q++) {
+    const off = (q - 4) * 1.1, jit = ((q * 7) % 9 - 4) * 0.03;
+    const i = addP(W.faucetX + off, 84, jit, 1.3, WATER, 0); const pts = [];
+    for (let s = 0; s < 900; s++) {
+      P.vy[i] += G; P.px[i] = P.x[i]; P.py[i] = P.y[i];
+      let vx = P.vx[i], vy = P.vy[i]; const sp = Math.hypot(vx, vy); if (sp > MAXV) { vx *= MAXV / sp; vy *= MAXV / sp; }
+      P.x[i] += vx; P.y[i] += vy;
+      const bc = boardCell(P.x[i], P.y[i]);
+      if (bc >= 0) for (const m of W.cellMods[bc]) for (const c of m.cols) collide(i, c);
+      for (const d of W.dividers) collide(i, d);
+      P.vx[i] = P.x[i] - P.px[i]; P.vy[i] = P.y[i] - P.py[i];
+      if (s % 3 === 0) pts.push(P.x[i], P.y[i]);
+      if (P.y[i] > COLLECT_Y) break;
+      if (Math.abs(P.vx[i]) + Math.abs(P.vy[i]) < 0.02 && s > 60) break; // came to rest (inside a container)
+    }
+    paths.push(pts); P.n = 0;
+  }
+  P.n = saveN; hitCB = saveCB; return paths;
+}
+
+// ===================== RIGID BODIES (ducks, marbles) =====================
+// Solid circles coupled two-way with the fluid: water pushes them, they push water.
+// Mass is in "droplet" units: a body lighter than the water it displaces floats.
+const DROP_AREA = 40; // px^2 of board area one droplet represents at rest (calibrated by test/float.js)
+function addBody(o) {
+  const b = Object.assign({ vx: 0, vy: 0, ang: 0, age: 0, ix: 0, iy: 0, e: 0.3, f: 0.02, touched: new Set(), lastHit: new Map(), dead: false }, o);
+  b.mass = b.density * Math.PI * b.r * b.r / DROP_AREA; W.bodies.push(b); return b;
+}
+// droplet vs body: push the droplet out of the body and trade momentum
+function collideBody(i, b) {
+  const dx = P.x[i] - b.x, dy = P.y[i] - b.y, R = b.r + PR;
+  let d = Math.sqrt(dx * dx + dy * dy), nx, ny; if (d < 1e-6) { nx = 0; ny = -1; } else { nx = dx / d; ny = dy / d; }
+  const vx0 = P.x[i] - P.px[i], vy0 = P.y[i] - P.py[i];
+  P.x[i] = b.x + nx * R; P.y[i] = b.y + ny * R;
+  let rvx = vx0 - b.vx, rvy = vy0 - b.vy; const vn = rvx * nx + rvy * ny;
+  if (vn < 0) {
+    const e = 0.1, tx = rvx - vn * nx, ty = rvy - vn * ny;
+    rvx = tx * 0.97 - nx * vn * e; rvy = ty * 0.97 - ny * vn * e;
+    const J = -(1 + e) * vn; // impulse given to the droplet (mass 1); the body receives the opposite
+    b.ix -= nx * J / b.mass; b.iy -= ny * J / b.mass;
+  }
+  P.px[i] = P.x[i] - (rvx + b.vx); P.py[i] = P.y[i] - (rvy + b.vy);
+}
+// body vs a module/wall collider; returns impact speed
+function bodyVsCollider(b, c) {
+  let cx, cy, R;
+  if (c.k === 0) {
+    const rx = b.x - c.ax, ry = b.y - c.ay; let t = rx * c.ux + ry * c.uy; t = Math.max(0, Math.min(c.len, t));
+    cx = c.ax + c.ux * t; cy = c.ay + c.uy * t; R = c.r - PR + b.r;
+  } else { cx = c.x; cy = c.y; R = c.r - PR + b.r; }
+  const dx = b.x - cx, dy = b.y - cy, d2 = dx * dx + dy * dy; if (d2 >= R * R) return 0;
+  const d = Math.sqrt(d2) || 1e-6, nx = dx / d, ny = dy / d;
+  b.x = cx + nx * R; b.y = cy + ny * R;
+  let sx = 0, sy = 0; if (c.m && c.m.surfV) { const v = c.m.surfV(c.m, b.x, b.y); sx = v[0]; sy = v[1]; }
+  let rvx = b.vx - sx, rvy = b.vy - sy; const vn = rvx * nx + rvy * ny;
+  if (vn >= 0) return 0;
+  const e = Math.max(b.e, c.e * 0.5), tx = rvx - vn * nx, ty = rvy - vn * ny;
+  rvx = tx * (1 - b.f) - nx * vn * e; rvy = ty * (1 - b.f) - ny * vn * e;
+  b.vx = rvx + sx; b.vy = rvy + sy;
+  // a moving part gets pushed back by the body (seesaws tip under marbles, wheels turn)
+  if (c.m && c.m.def.onBodyHit) { const J = -(1 + e) * vn * b.mass; c.m.def.onBodyHit(c.m, b.x - nx * b.r, b.y - ny * b.r, -nx * J, -ny * J); }
+  if (c.m) bodyTouch(b, c.m, -vn);
+  return -vn;
+}
+function bodyTouch(b, m, imp) {
+  if (m.def.pin || m.def.key === 'rock') return;
+  const last = b.lastHit.get(m.id);
+  if (b.kind === 'marble' && imp > 0.5 && (last === undefined || W.frame - last > 20)) {
+    b.lastHit.set(m.id, W.frame); pts(m, 5); m.flash = 1;
+    if (m.def.key === 'bell' && m.st.n < 12 && W.frame - m.st.last > 28) { m.st.last = W.frame; m.st.n++; mult(m, 0.12); W.sfx('bell'); }
+    if (imp > 1.5) { W.sfx('clunk'); sprayAt(b.x, b.y, 0, -1, 3, 1.2); }
+  }
+  if (b.kind === 'duck' && !b.touched.has(m.id) && m !== b.owner) { b.touched.add(m.id); mult(b.owner, 0.1); W.sfx('squeak'); }
+}
+function stepBodies() {
+  const B = W.bodies;
+  for (const b of B) {
+    b.vx += b.ix; b.vy += b.iy; b.ix = b.iy = 0;
+    b.vy += G; b.vx *= 0.998; b.vy *= 0.998;
+    const sp = Math.hypot(b.vx, b.vy); if (sp > MAXV * 1.2) { b.vx *= MAXV * 1.2 / sp; b.vy *= MAXV * 1.2 / sp; }
+    b.x += b.vx; b.y += b.vy; b.age++;
+    b.ang += b.kind === 'marble' ? b.vx / b.r : 0;
+    // colliders in every board cell the body overlaps
+    const seen = new Set();
+    for (const [ox, oy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const bc = boardCell(b.x + ox * b.r, b.y + oy * b.r); if (bc < 0) continue;
+      for (const m of W.cellMods[bc]) { if (seen.has(m)) continue; seen.add(m); for (const c of m.cols) bodyVsCollider(b, c); }
+    }
+    for (const d of W.dividers) bodyVsCollider(b, d);
+    if (b.y > COLLECT_Y - b.r * 0.5) { landBody(b); b.dead = true; }
+    if (b.y < -60 || b.y > WH + 60) b.dead = true;
+  }
+  // body vs body
+  for (let a = 0; a < B.length; a++) for (let c = a + 1; c < B.length; c++) {
+    const p = B[a], q = B[c], dx = q.x - p.x, dy = q.y - p.y, R = p.r + q.r, d2 = dx * dx + dy * dy;
+    if (d2 >= R * R || d2 < 1e-6) continue;
+    const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, over = R - d, ip = 1 / p.mass, iq = 1 / q.mass, sum = ip + iq;
+    p.x -= nx * over * ip / sum; p.y -= ny * over * ip / sum; q.x += nx * over * iq / sum; q.y += ny * over * iq / sum;
+    const vn = (q.vx - p.vx) * nx + (q.vy - p.vy) * ny; if (vn < 0) { const J = -(1.3) * vn / sum; p.vx -= nx * J * ip; p.vy -= ny * J * ip; q.vx += nx * J * iq; q.vy += ny * J * iq; }
+  }
+  W.bodies = B.filter(b => !b.dead);
+}
+// a body that reaches a basin
+function landBody(b) {
+  let k = Math.floor(b.x / FW); k = Math.max(0, Math.min(NF - 1, k)); const v = W.funnels[k];
+  W.funnelFlash[k] = 1; sprayAt(b.x, WH - 10 - (W.funnelLevel ? W.funnelLevel[k] : 0), 0, -1, 10, 2.4);
+  if (b.kind === 'marble') { const a = 20 * v * b.owner.boost; W.points += a; b.owner.stat += a; W.popups.push({ x: b.x, y: FUN_Y - 10, txt: 'Marble +' + fmt(a), col: '#e6ecea', life: 1.4, kind: 'note' }); W.sfx('coin'); }
+  if (b.kind === 'duck') { mult(b.owner, 0.4 * v); W.popups.push({ x: b.x, y: FUN_Y - 10, txt: 'Duck landed +' + (0.4 * v * b.owner.boost).toFixed(1) + '×', col: '#ffe28a', life: 2, kind: 'm' }); W.sfx('squeak'); W.shake = Math.max(W.shake, 2); }
+}
+
+// ===================== MODULES =====================
+const S = (ax, ay, bx, by, th, o) => ({ k: 0, ax, ay, bx, by, th, o });
+const Cc = (x, y, r, o) => ({ k: 1, x, y, r, o });
+const DEFS = {};
+function def(d) { DEFS[d.key] = d; d.tags = d.tags || []; }
+
+// ---------- drawing helpers
+function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+function lineW(ctx, ax, ay, bx, by, w, col, cap) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = cap || 'round'; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); }
+function circ(ctx, x, y, r, fill, stroke, lw) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 2; ctx.stroke(); } }
+function grad(ctx, x0, y0, x1, y1, a, b) { const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, a); g.addColorStop(1, b); return g; }
+function rgrad(ctx, x, y, r, a, b) { const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r); g.addColorStop(0, a); g.addColorStop(1, b); return g; }
+function plank(ctx, ax, ay, bx, by, th, c1, c2) {
+  lineW(ctx, ax, ay, bx, by, th * 2 + 2, c2); lineW(ctx, ax, ay, bx, by, th * 2 - 1, c1);
+}
+function posts(ctx) { circ(ctx, -35, 0, 4.5, '#c9a34a', '#7a5d1d', 1.5); circ(ctx, 35, 0, 4.5, '#c9a34a', '#7a5d1d', 1.5); }
+function glowRing(ctx, r, col, f) {
+  ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = 8 + f * 18;
+  circ(ctx, 0, 0, r, null, col, 4); ctx.restore();
+  circ(ctx, 0, 0, r, null, 'rgba(255,255,255,0.5)', 1);
+}
+function cloudShape(ctx, col, edge) {
+  ctx.fillStyle = col; ctx.beginPath();
+  for (const [x, y, r] of [[-20, 6, 14], [-6, -4, 18], [12, -2, 16], [24, 8, 11], [2, 10, 16]]) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2); }
+  ctx.fill(); if (edge) { ctx.strokeStyle = edge; ctx.lineWidth = 1; ctx.stroke(); }
+}
+
+// ---------- the modules
+def({ key: 'rock', name: 'Boulder', rar: 'X', fixed: true, desc: 'A stubborn rock that splits the stream. Cannot be moved.',
+  cols: () => [Cc(0, 0, 17, { e: 0.25 })],
+  draw(ctx) { ctx.fillStyle = rgrad(ctx, 0, 0, 20, '#8c8f99', '#3d3f48'); ctx.beginPath(); ctx.ellipse(0, 0, 19, 17, 0.3, 0, 7); ctx.fill(); ctx.strokeStyle = '#2a2b31'; ctx.lineWidth = 1.5; ctx.stroke(); lineW(ctx, -6, -6, 2, -2, 1.5, 'rgba(0,0,0,0.3)'); }
+});
+
+def({ key: 'peg', name: 'Copper Peg', rar: 'C', desc: '+2 pts each time a droplet strikes it (per droplet, 0.7s cooldown).',
+  cols: () => [Cc(0, 0, 16, { e: 0.55 })],
+  onHit(m, i, imp) { if (imp > 0.25 && rep(m, i, 40, 4)) pts(m, 2); },
+  draw(ctx, m) { circ(ctx, 0, 0, 17, rgrad(ctx, 0, 0, 17, m.flash > 0.3 ? '#ffe0b0' : '#f0a868', '#8a4b1e'), '#5a2f10', 1.5); circ(ctx, 0, 0, 7, 'rgba(255,255,255,0.15)'); }
+});
+
+def({ key: 'plank', name: 'Deflector', rar: 'C', rotSteps: 12, defRot: 1, desc: 'A rotatable plank that redirects flow. +1 pt per droplet that touches it.',
+  cols: () => [S(-37, 0, 37, 0, 3.5, { e: 0.05, f: 0.05 })],
+  onHit(m, i) { if (once(m, i, -1)) pts(m, 1); },
+  draw(ctx, m) { plank(ctx, -37, 0, 37, 0, 3.5, m.flash > 0.3 ? '#d9b98a' : '#b48a57', '#5b4127'); circ(ctx, 0, 0, 2.5, '#3a2a18'); }
+});
+
+def({ key: 'wedge', name: 'Splitter', rar: 'C', rotSteps: 4, desc: 'A wedge that cleaves a stream in two. +1 pt per droplet split.',
+  cols: () => [S(-37, 24, 0, -16, 3.5, { e: 0.05, f: 0.05 }), S(0, -16, 37, 24, 3.5, { e: 0.05, f: 0.05 })],
+  onHit(m, i) { if (once(m, i, -1)) pts(m, 1); },
+  draw(ctx, m) {
+    ctx.fillStyle = grad(ctx, 0, -16, 0, 24, m.flash > 0.3 ? '#cfe3ff' : '#9fb7d8', '#4c5f7d'); ctx.beginPath(); ctx.moveTo(-40, 26); ctx.lineTo(0, -20); ctx.lineTo(40, 26); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#2b3a52'; ctx.lineWidth = 2; ctx.stroke();
+  }
+});
+
+def({ key: 'umbrella', name: 'Umbrella', rar: 'C', desc: 'Bouncy canopy that sheds water to both sides. +3 pts per droplet.',
+  cols: () => { const a = []; const N = 8; for (let k = 0; k < N; k++) { const t0 = Math.PI + k * Math.PI / N, t1 = Math.PI + (k + 1) * Math.PI / N; a.push(S(Math.cos(t0) * 37, 8 + Math.sin(t0) * 28, Math.cos(t1) * 37, 8 + Math.sin(t1) * 28, 2.5, { e: 0.45, f: 0 })); } a.push(S(0, 8, 0, 30, 1.6)); return a; },
+  onHit(m, i) { if (once(m, i, -1)) pts(m, 3); },
+  draw(ctx, m) {
+    lineW(ctx, 0, 6, 0, 30, 2.4, '#ddd'); ctx.strokeStyle = '#ddd'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.arc(-5, 30, 5, 0, Math.PI); ctx.stroke();
+    const cols = ['#ff6b6b', '#ffd93d'];
+    for (let k = 0; k < 4; k++) { ctx.fillStyle = cols[k % 2]; ctx.beginPath(); ctx.moveTo(0, -22); ctx.ellipse(0, 8, 39, 30, 0, Math.PI + k * Math.PI / 4, Math.PI + (k + 1) * Math.PI / 4); ctx.closePath(); ctx.fill(); }
+    ctx.fillStyle = 'rgba(255,255,255,' + (0.1 + m.flash * 0.3) + ')'; ctx.beginPath(); ctx.ellipse(0, 8, 39, 30, 0, Math.PI, 2 * Math.PI); ctx.lineTo(39, 8); ctx.fill();
+    circ(ctx, 0, -23, 2.5, '#ddd');
+  }
+});
+
+def({ key: 'tramp', name: 'Trampoline', rar: 'U', rotSteps: 12, desc: 'Launches droplets back up. +0.02× mult per bounce.',
+  cols: () => [S(-36, 4, 36, 4, 3, { e: 0.9, f: 0 })],
+  // springy kick for a droplet's first 3 bounces; after that it loses energy naturally
+  onHit(m, i, imp, nx, ny) {
+    if (imp > 0.4 && rep(m, i, 30, 3)) {
+      mult(m, 0.02);
+      const vn = (P.x[i] - P.px[i]) * nx + (P.y[i] - P.py[i]) * ny;
+      if (vn < 3) { P.px[i] -= (3 - vn) * nx; P.py[i] -= (3 - vn) * ny; }
+    }
+  },
+  draw(ctx, m) {
+    const d = m.flash * 5;
+    lineW(ctx, -34, 6, -30, 26, 3, '#666'); lineW(ctx, 34, 6, 30, 26, 3, '#666');
+    ctx.strokeStyle = '#2bd4a4'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-37, 4); ctx.quadraticCurveTo(0, 4 + d, 37, 4); ctx.stroke();
+    ctx.strokeStyle = '#0e7a5c'; ctx.lineWidth = 1.5; ctx.stroke();
+    circ(ctx, -37, 4, 3.5, '#bbb'); circ(ctx, 37, 4, 3.5, '#bbb');
+  }
+});
+
+def({ key: 'hoop', name: 'Brass Ring', rar: 'C', desc: '+3 pts for every droplet that passes through the ring.',
+  cols: () => [Cc(-35, 0, 3.5), Cc(35, 0, 3.5)], zone: { c: [0, 0, 31] },
+  onZone(m, i) { if (P.t[i] !== STEAM && once(m, i, -1)) pts(m, 3); },
+  draw(ctx, m) { glowRing(ctx, 31, '#e8b94a', m.flash); posts(ctx); }
+});
+
+function potDraw(ctx, m, col, kettle) {
+  // flames
+  const t = W.frame * 0.2;
+  for (let k = -2; k <= 2; k++) { const h = 7 + Math.sin(t + k * 1.7) * 3; ctx.fillStyle = k % 2 ? '#ff9a3c' : '#ffd23c'; ctx.beginPath(); ctx.moveTo(k * 10 - 5, 39); ctx.quadraticCurveTo(k * 10, 39 - h * 2, k * 10 + 5, 39); ctx.fill(); }
+  ctx.fillStyle = grad(ctx, -34, 0, 34, 0, col[0], col[1]);
+  ctx.beginPath(); ctx.moveTo(-41, -28); ctx.lineTo(-35, 34); ctx.lineTo(35, 34); ctx.lineTo(41, -28); ctx.lineTo(33, -28); ctx.lineTo(27, 26); ctx.lineTo(-27, 26); ctx.lineTo(-33, -28); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 1.2; ctx.stroke();
+  lineW(ctx, -42, -28, -32, -28, 4, col[2]); lineW(ctx, 32, -28, 42, -28, 4, col[2]);
+  if (kettle) { ctx.fillStyle = col[1]; ctx.beginPath(); ctx.moveTo(34, 0); ctx.lineTo(40, -10); ctx.lineTo(37, 10); ctx.fill(); }
+}
+const potCols = () => [S(-37, -27, -31, 30, 4), S(-31, 30, 31, 30, 4), S(31, 30, 37, -27, 4)];
+def({ key: 'pot', name: 'Boiling Pot', rar: 'U', tags: ['steam'], desc: 'Catches water and boils it into rising steam. +4 pts per droplet boiled.',
+  cols: potCols, zone: { r: [-31, -30, 31, 28] },
+  onZone(m, i) {
+    if (P.t[i] === WATER) {
+      P.heat[i] += 0.0045 * (1 + P.heat[i]);
+      if (P.heat[i] > 0.55 && Math.random() < 0.04) P.vy[i] -= rnd(0.1, 0.45);
+      if (P.heat[i] >= 1) { if (canBoil(i)) { toSteam(i); pts(m, 4); } else P.heat[i] = 0.95; }
+    } else if (P.t[i] === ICE) { P.heat[i] += 0.01; if (P.heat[i] > 0) toWater(i); }
+  },
+  draw(ctx, m) { potDraw(ctx, m, ['#7c8594', '#444b57', '#2c3038']); }
+});
+def({ key: 'kettle', name: 'Whistling Kettle', rar: 'R', tags: ['steam'], desc: 'Boils water into pressurised steam that jets upward. +0.015× mult per droplet boiled.',
+  cols: potCols, zone: { r: [-31, -30, 31, 28] },
+  onZone(m, i) {
+    if (P.t[i] === WATER) {
+      P.heat[i] += 0.0036 * (1 + P.heat[i]);
+      if (P.heat[i] > 0.55 && Math.random() < 0.04) P.vy[i] -= rnd(0.1, 0.45);
+      if (P.heat[i] >= 1 && !canBoil(i)) P.heat[i] = 0.95;
+      if (P.heat[i] >= 1) { toSteam(i); P.vy[i] = -4; P.vx[i] = rnd(-0.6, 0.6); mult(m, 0.015); if (Math.random() < 0.05) W.sfx('whistle'); }
+    } else if (P.t[i] === ICE) { P.heat[i] += 0.01; if (P.heat[i] > 0) toWater(i); }
+  },
+  draw(ctx, m) { potDraw(ctx, m, ['#e86a5c', '#8e2c25', '#5a1a14'], true); }
+});
+
+// steam can be rained at most twice (F_RAIN, then F_RAIN2) so pot<->cloud loops terminate
+function cloudOnZone(m, i, a) {
+  if (P.t[i] !== STEAM || (P.fl[i] & F_RAIN2)) return;
+  const second = P.fl[i] & F_RAIN; killP(i);
+  if (second) m.st.charge2++; else m.st.charge++;
+  mult(m, second ? a * 0.5 : a);
+}
+function cloudUpdate(m, ice) {
+  const s = m.st; if (s.charge2 == null) s.charge2 = 0;
+  if ((s.charge > 0 || s.charge2 > 0) && Math.random() < 0.55) {
+    const second = s.charge2 > 0;
+    const j = addP(m.cx + rnd(-24, 24), m.cy + 20, rnd(-0.1, 0.1), 0.6, ice ? ICE : WATER, second ? F_RAIN | F_RAIN2 : F_RAIN);
+    if (j >= 0) { if (second) s.charge2--; else s.charge--; P.boil[j] = second ? 2 : 1; if (ice) P.heat[j] = -1; }
+  }
+}
+def({ key: 'cloud', name: 'Rain Cloud', rar: 'U', tags: ['steam'], desc: 'Absorbs steam that drifts into it (+0.02× mult each) and rains it back down as water.',
+  zone: { c: [0, 0, 42] }, init(m) { m.st.charge = 0; m.st.charge2 = 0; }, pourStart(m) { this.init(m); },
+  onZone(m, i) { cloudOnZone(m, i, 0.02); }, update(m) { cloudUpdate(m, false); },
+  draw(ctx, m) { const d = Math.min(1, (m.st.charge + m.st.charge2) / 40); cloudShape(ctx, `rgb(${235 - d * 120},${240 - d * 115},${250 - d * 90})`, 'rgba(255,255,255,0.6)'); }
+});
+def({ key: 'hail', name: 'Hail Cloud', rar: 'R', tags: ['steam'], desc: 'Absorbs steam (+0.015× each) and drops it as hailstones. Ice is worth 2× in funnels.',
+  zone: { c: [0, 0, 42] }, init(m) { m.st.charge = 0; m.st.charge2 = 0; }, pourStart(m) { this.init(m); },
+  onZone(m, i) { cloudOnZone(m, i, 0.015); }, update(m) { cloudUpdate(m, true); },
+  draw(ctx, m) { const d = Math.min(1, (m.st.charge + m.st.charge2) / 40); cloudShape(ctx, `rgb(${170 - d * 60},${200 - d * 60},${230 - d * 40})`, '#e0f4ff'); ctx.fillStyle = '#e8f8ff'; for (const [x, y] of [[-12, 18], [6, 22], [18, 16]]) { ctx.fillRect(x, y, 3, 3); } }
+});
+
+def({ key: 'fan', name: 'Box Fan', rar: 'U', rotSteps: 4, reach: [-36, -30, 120, 30], desc: 'Blows a gust across ~1.5 cells. Steam is pushed much harder. +1 pt per droplet blown.',
+  cols: () => [S(-34, -26, -34, 26, 3)], zone: { r: [-30, -30, 120, 30] },
+  onZone(m, i, lx) {
+    const s = 0.065 * (1 - Math.max(0, lx) / 140) * (P.t[i] === STEAM ? 2.4 : 1);
+    P.vx[i] += Math.cos(m.rot) * s; P.vy[i] += Math.sin(m.rot) * s;
+    if (once(m, i, -1)) pts(m, 1);
+  },
+  draw(ctx, m) {
+    rr(ctx, -38, -28, 14, 56, 4); ctx.fillStyle = '#3e6fb0'; ctx.fill(); ctx.strokeStyle = '#1d3a63'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.save(); ctx.translate(-31, 0); ctx.scale(0.35, 1); ctx.rotate(W.frame * 0.4);
+    for (let k = 0; k < 3; k++) { ctx.rotate(Math.PI * 2 / 3); ctx.fillStyle = '#cfe4ff'; ctx.beginPath(); ctx.ellipse(0, -11, 6, 11, 0, 0, 7); ctx.fill(); }
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(200,230,255,0.25)'; ctx.lineWidth = 1.5;
+    for (let k = 0; k < 4; k++) { const off = ((W.frame * 2 + k * 30) % 120); ctx.beginPath(); ctx.moveTo(-18 + off, -18 + k * 12); ctx.lineTo(-6 + off, -18 + k * 12); ctx.stroke(); }
+  }
+});
+
+def({ key: 'geyser', name: 'Geyser Basin', rar: 'U', desc: 'Fills with water then erupts it skyward every ~2s (up to 5× per pour). +0.25× per eruption, +2 pts per droplet launched.',
+  cols: () => [S(-38, -16, -27, 30, 3.5), S(-27, 30, 27, 30, 3.5), S(27, 30, 38, -16, 3.5)], zone: { r: [-29, -20, 29, 28] },
+  init(m) { m.st.t = 0; m.st.cnt = 0; m.st.prev = 0; m.st.erupt = 0; m.st.n = 0; }, pourStart(m) { this.init(m); },
+  onZone(m, i) {
+    if (P.t[i] === STEAM) return;
+    m.st.cnt++;
+    if (m.st.erupt > 0) { P.vy[i] = -3.9 + rnd(-0.4, 0.2); P.vx[i] = rnd(-0.5, 0.5); if (once(m, i, 120)) pts(m, 2); }
+  },
+  update(m) {
+    const s = m.st; s.prev = s.cnt; s.cnt = 0; s.t++;
+    if (s.erupt > 0) s.erupt--;
+    else if (s.t > 360 && s.prev > 18 && s.n < 5) { s.erupt = 40; s.t = 0; s.n++; mult(m, 0.25); W.sfx('whoosh'); W.shake = Math.max(W.shake, 5); sprayAt(m.cx, m.cy - 10, 0, -1, 14, 3.5); }
+  },
+  draw(ctx, m) {
+    ctx.fillStyle = grad(ctx, 0, -10, 0, 34, '#8a6a4a', '#4a3424'); ctx.beginPath(); ctx.moveTo(-42, -16); ctx.lineTo(-31, 34); ctx.lineTo(31, 34); ctx.lineTo(42, -16); ctx.lineTo(34, -16); ctx.lineTo(24, 27); ctx.lineTo(-24, 27); ctx.lineTo(-34, -16); ctx.fill();
+    const p = Math.min(1, m.st.t / 360); ctx.fillStyle = m.st.erupt > 0 ? '#ffec80' : '#ff7a3c'; ctx.fillRect(-20, 30, 40 * p, 3);
+  }
+});
+
+def({ key: 'wheel', name: 'Water Wheel', rar: 'U', dyn: true, desc: 'Spins when water pushes its paddles. +3 pts per paddle passed, +0.2× per full turn.',
+  init(m) { m.st.ang = 0; m.st.av = 0; m.st.acc = 0; m.st.turns = 0; }, pourStart(m) { m.st.av = 0; m.st.acc = 0; m.st.turns = 0; },
+  cols(m) { const a = [Cc(0, 0, 7, { e: 0.1 })]; for (let k = 0; k < 6; k++) { const t = m.st.ang + k * Math.PI / 3; a.push(S(Math.cos(t) * 8, Math.sin(t) * 8, Math.cos(t) * 36, Math.sin(t) * 36, 2.5, { e: 0.05, f: 0.1 })); } return a; },
+  surfV(m, x, y) { return [-m.st.av * (y - m.cy), m.st.av * (x - m.cx)]; },
+  onHit(m, i, imp, nx, ny) { const rx = P.x[i] - m.cx, ry = P.y[i] - m.cy; const fx = -nx * imp, fy = -ny * imp; m.st.av += (rx * fy - ry * fx) * 0.000045; },
+  update(m) {
+    const s = m.st; s.av *= 0.997; s.av = Math.max(-0.05, Math.min(0.05, s.av)); s.ang += s.av; s.acc += Math.abs(s.av);
+    while (s.acc >= Math.PI / 3) { s.acc -= Math.PI / 3; pts(m, 3); s.turns++; if (s.turns % 6 === 0) mult(m, 0.2); }
+    m.surfV = DEFS.wheel.surfV; buildCols(m);
+  },
+  draw(ctx, m) {
+    circ(ctx, 0, 0, 37, null, '#7a5530', 3);
+    for (let k = 0; k < 6; k++) { const t = m.st.ang + k * Math.PI / 3; plank(ctx, Math.cos(t) * 8, Math.sin(t) * 8, Math.cos(t) * 36, Math.sin(t) * 36, 2.5, '#c9935a', '#5b3b1c'); }
+    circ(ctx, 0, 0, 8, '#a87a48', '#4a3018', 2);
+  }
+});
+
+def({ key: 'sponge', name: 'Sponge', rar: 'U', desc: 'Soaks up 60 droplets (+1 pt each), then wrings itself out for +0.4× mult.',
+  zone: { r: [-37, -36, 37, 36] }, init(m) { m.st.held = 0; m.st.sq = 0; }, pourStart(m) { this.init(m); },
+  onZone(m, i) { if (P.t[i] === WATER && !m.st.sq && m.st.held < 60) { killP(i); m.st.held++; pts(m, 1); if (m.st.held >= 60) { m.st.sq = 1; mult(m, 0.4); W.sfx('squish'); W.shake = Math.max(W.shake, 2.5); } } },
+  update(m) { if (m.st.sq && W.step % 2 === 0) { addP(m.cx + rnd(-24, 24), m.cy + 33, rnd(-0.2, 0.2), 1.2, WATER, 0); if (--m.st.held <= 0) { m.st.held = 0; m.st.sq = 0; } } },
+  draw(ctx, m) {
+    const f = m.st.held / 60, sq = m.st.sq ? 0.85 : 1;
+    ctx.save(); ctx.scale(1, sq);
+    rr(ctx, -37, -35, 74, 70, 10); ctx.fillStyle = `rgb(${250 - f * 60},${215 - f * 50},${80 + f * 40})`; ctx.fill(); ctx.strokeStyle = '#a3802a'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = 'rgba(120,90,20,0.35)'; for (const [x, y, r] of [[-16, -14, 4], [10, -8, 5], [-4, 10, 3.5], [16, 14, 3], [-18, 14, 3]]) { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
+    ctx.restore();
+  }
+});
+
+def({ key: 'bucket', name: 'Tipping Bucket', rar: 'U', dyn: true, desc: 'Fills up, then tips over and dumps its load in one big splash. +0.5× mult per tip.',
+  init(m) { Object.assign(m.st, { ang: 0, av: 0, state: 0, dir: 1, cnt: 0, prev: 0, hold: 0 }); }, pourStart(m) { this.init(m); },
+  cols(m) { const c = Math.cos(m.st.ang), s = Math.sin(m.st.ang); const R = (x, y) => [c * x - s * y, s * x + c * y]; const w = [[-31, -28], [-19, 26], [19, 26], [31, -28]].map(p => R(p[0], p[1])); return [S(...w[0], ...w[1], 3), S(...w[1], ...w[2], 3), S(...w[2], ...w[3], 3)]; },
+  surfV(m, x, y) { return [-m.st.av * (y - m.cy), m.st.av * (x - m.cx)]; },
+  zone: { f(m, lx, ly) { const c = Math.cos(-m.st.ang), s = Math.sin(-m.st.ang); const x = c * lx - s * ly, y = s * lx + c * ly; const hw = 17 + (24 - y) * 0.2; return x > -hw && x < hw && y > -28 && y < 24; } },
+  onZone(m, i) { if (P.t[i] !== STEAM) m.st.cnt++; },
+  update(m) {
+    const s = m.st; s.prev = s.cnt; s.cnt = 0; let a0 = s.ang;
+    if (s.state === 0 && s.prev >= 55) { s.state = 1; mult(m, 0.5); W.sfx('clunk'); W.shake = Math.max(W.shake, 4); }
+    else if (s.state === 1) { s.ang += s.dir * 0.03; if (Math.abs(s.ang) >= 2.2) { s.state = 2; s.hold = 90; } }
+    else if (s.state === 2) { if (--s.hold <= 0) s.state = 3; }
+    else if (s.state === 3) { s.ang -= s.dir * 0.015; if (s.dir * s.ang <= 0) { s.ang = 0; s.state = 0; s.dir = -s.dir; } }
+    s.av = s.ang - a0; m.surfV = DEFS.bucket.surfV; buildCols(m);
+  },
+  draw(ctx, m) {
+    lineW(ctx, -30, 0, 30, 0, 2, '#555'); circ(ctx, 0, 0, 3, '#888');
+    ctx.save(); ctx.rotate(m.st.ang);
+    ctx.fillStyle = grad(ctx, -22, 0, 22, 0, '#5aa0d8', '#2a5f8f'); ctx.beginPath(); ctx.moveTo(-34, -29); ctx.lineTo(-22, 29); ctx.lineTo(22, 29); ctx.lineTo(34, -29); ctx.lineTo(28, -29); ctx.lineTo(16, 23); ctx.lineTo(-16, 23); ctx.lineTo(-28, -29); ctx.fill();
+    lineW(ctx, -35, -29, -27, -29, 3, '#8ac4f0'); lineW(ctx, 27, -29, 35, -29, 3, '#8ac4f0');
+    ctx.restore();
+  }
+});
+
+def({ key: 'midas', name: 'Midas Ring', rar: 'R', desc: 'Turns water passing through it to liquid gold. Gold droplets score 3× in the funnels. +2 pts per conversion.',
+  cols: () => [Cc(-35, 0, 3.5), Cc(35, 0, 3.5)], zone: { c: [0, 0, 31] },
+  onZone(m, i) { if (P.t[i] !== STEAM && !(P.fl[i] & F_GOLD)) { P.fl[i] |= F_GOLD; pts(m, 2); } },
+  draw(ctx, m) { glowRing(ctx, 31, '#ffd700', 0.6 + m.flash); posts(ctx); }
+});
+def({ key: 'prism', name: 'Prism', rar: 'R', desc: 'Refracts droplets into rainbow water. Each rainbow droplet reaching a funnel adds +0.01× mult.',
+  zone: { c: [0, 0, 32] }, cols: () => [Cc(0, 0, 5, { e: 0.3 })],
+  onZone(m, i) { if (P.t[i] !== STEAM && !(P.fl[i] & F_RAINBOW)) { P.fl[i] |= F_RAINBOW; pts(m, 1); } },
+  draw(ctx, m) {
+    const t = W.frame * 0.02; for (let k = 0; k < 6; k++) { ctx.strokeStyle = `hsla(${k * 60 + t * 100},90%,65%,0.5)`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 28 + k * 0.8, t + k, t + k + 1.2); ctx.stroke(); }
+    ctx.fillStyle = grad(ctx, -10, -12, 10, 12, 'rgba(230,250,255,0.9)', 'rgba(150,180,255,0.6)'); ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(11, 8); ctx.lineTo(-11, 8); ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke();
+  }
+});
+
+def({ key: 'heater', name: 'Hot Plate', rar: 'U', rotSteps: 12, tags: ['steam'], desc: 'Heats water that touches it — linger long enough and it flashes to steam (+2 pts). Hot water boils faster elsewhere. Melts ice.',
+  cols: () => [S(-37, 6, 37, 6, 5, { e: 0.02, f: 0.12 })],
+  onHit(m, i) {
+    if (P.t[i] === ICE) { P.heat[i] += 0.08; if (P.heat[i] > 0) toWater(i); return; }
+    if (P.t[i] !== WATER) return;
+    P.heat[i] += 0.03; if (P.heat[i] >= 1) { if (canBoil(i)) { toSteam(i); pts(m, 2); } else P.heat[i] = 0.95; }
+  },
+  draw(ctx, m) { rr(ctx, -40, 0, 80, 12, 4); ctx.fillStyle = '#3a3a40'; ctx.fill(); rr(ctx, -38, 1, 76, 6, 3); ctx.fillStyle = `rgb(${200 + m.flash * 55},${60 + m.flash * 60},40)`; ctx.fill(); ctx.strokeStyle = 'rgba(255,140,60,0.4)'; ctx.lineWidth = 1; for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.moveTo(k * 12, -2); ctx.quadraticCurveTo(k * 12 + 4, -8 - Math.sin(W.frame * 0.1 + k) * 3, k * 12, -14); ctx.stroke(); } }
+});
+
+def({ key: 'freezer', name: 'Cryo Box', rar: 'U', desc: 'Slows and freezes water into ice (+2 pts). Ice bounces and scores 2× in funnels. Condenses steam.',
+  zone: { r: [-38, -38, 38, 38] },
+  onZone(m, i) {
+    if (P.t[i] === STEAM) { toWater(i); P.vy[i] = 0.5; return; }
+    if (P.t[i] !== WATER) return;
+    P.vx[i] *= 0.95; P.vy[i] *= 0.95; P.heat[i] -= 0.02;
+    if (P.heat[i] <= -1) { P.t[i] = ICE; if (once(m, i, -1)) pts(m, 2); }
+  },
+  draw(ctx, m) {
+    rr(ctx, -38, -38, 76, 76, 9); ctx.fillStyle = 'rgba(160,220,255,0.12)'; ctx.fill(); ctx.strokeStyle = 'rgba(190,235,255,' + (0.5 + m.flash * 0.5) + ')'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = '#d8f3ff'; ctx.lineWidth = 1.5; for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3; lineW(ctx, Math.cos(a) * -9, Math.sin(a) * -9, Math.cos(a) * 9, Math.sin(a) * 9, 1.5, '#d8f3ff'); }
+  }
+});
+
+def({ key: 'recycler', name: 'Recycler Drain', rar: 'R', desc: 'Sucks droplets back up to the faucet so they fall again (max twice each). +2 pts per recycle.',
+  cols: () => [S(-36, -30, -10, 6, 3), S(36, -30, 10, 6, 3)], zone: { r: [-11, 2, 11, 26] },
+  onZone(m, i) { if (P.t[i] !== STEAM && P.rec[i] < 2) { P.rec[i]++; const x = W.faucetX + rnd(-4, 4), y = 92 + rnd(0, 6); P.x[i] = x; P.y[i] = y; P.vx[i] = 0; P.vy[i] = 1.5; pts(m, 2); } },
+  draw(ctx, m) {
+    ctx.fillStyle = '#4a5560'; ctx.beginPath(); ctx.moveTo(-39, -31); ctx.lineTo(-13, 7); ctx.lineTo(-13, 30); ctx.lineTo(13, 30); ctx.lineTo(13, 7); ctx.lineTo(39, -31); ctx.lineTo(33, -31); ctx.lineTo(8, 3); ctx.lineTo(-8, 3); ctx.lineTo(-33, -31); ctx.fill();
+    ctx.fillStyle = '#111'; rr(ctx, -9, 5, 18, 24, 3); ctx.fill();
+    ctx.strokeStyle = '#7cf2c6'; ctx.lineWidth = 2; const a = W.frame * 0.1; ctx.beginPath(); ctx.arc(0, 17, 6, a, a + 4.5); ctx.stroke();
+  }
+});
+
+def({ key: 'sprinkler', name: 'Sprinkler', rar: 'U', desc: 'Collects water in its cup and sprays it in a sweeping arc. +1 pt per droplet sprayed.',
+  cols: () => [Cc(0, 14, 6), S(-36, -36, -10, 0, 2.5), S(36, -36, 10, 0, 2.5)], zone: { c: [0, -6, 15] },
+  init(m) { m.st.tank = 0; m.st.a = Math.PI / 2; }, pourStart(m) { m.st.tank = 0; },
+  onZone(m, i) { if (P.t[i] === WATER && !(P.fl[i] & F_SPRAY) && m.st.tank < 150) { killP(i); m.st.tank++; } },
+  update(m) {
+    m.st.a = Math.PI / 2 + Math.sin(W.step * 0.025) * 1.55;
+    if (m.st.tank > 0) { const a = m.st.a + m.rot; const j = addP(m.cx + Math.cos(a) * 13 - Math.sin(m.rot) * 14, m.cy + Math.sin(a) * 13 + Math.cos(m.rot) * 14, Math.cos(a) * 3.4, Math.sin(a) * 3.4, WATER, F_SPRAY); if (j >= 0) { m.st.tank--; pts(m, 1); } }
+  },
+  draw(ctx, m) {
+    ctx.fillStyle = '#5b6b7a'; ctx.beginPath(); ctx.moveTo(-39, -37); ctx.lineTo(-10, 3); ctx.lineTo(10, 3); ctx.lineTo(39, -37); ctx.lineTo(34, -37); ctx.lineTo(8, -2); ctx.lineTo(-8, -2); ctx.lineTo(-34, -37); ctx.fill();
+    lineW(ctx, 0, 0, 0, 12, 4, '#5b6b7a');
+    circ(ctx, 0, 14, 7, '#2fd0a0', '#0c6e52', 1.5);
+    lineW(ctx, 0, 14, Math.cos(m.st.a) * 14, 14 + Math.sin(m.st.a) * 14, 3, '#9ff0d6');
+  }
+});
+
+def({ key: 'bell', name: 'Brass Bell', rar: 'U', desc: 'Rings when struck hard (max ~2×/s, 12 rings per pour). +0.12× mult per ring.',
+  cols: () => [Cc(0, -2, 19, { e: 0.4 })], init(m) { m.st.last = -99; m.st.n = 0; }, pourStart(m) { m.st.last = -99; m.st.n = 0; },
+  onHit(m, i, imp) { if (imp > 1.1 && m.st.n < 12 && W.frame - m.st.last > 28) { m.st.last = W.frame; m.st.n++; mult(m, 0.12); W.sfx('bell'); W.shake = Math.max(W.shake, 1.2); } },
+  draw(ctx, m) {
+    const sw = Math.sin(W.frame * 0.5) * Math.max(0, 1 - (W.frame - m.st.last) / 40) * 0.3;
+    ctx.save(); ctx.translate(0, -22); ctx.rotate(sw); ctx.translate(0, 22);
+    ctx.fillStyle = rgrad(ctx, 0, -2, 20, '#ffe08a', '#a8761c'); ctx.beginPath(); ctx.moveTo(-22, 15); ctx.quadraticCurveTo(-18, -22, 0, -22); ctx.quadraticCurveTo(18, -22, 22, 15); ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#6d4a0f'; ctx.lineWidth = 1.5; ctx.stroke();
+    circ(ctx, 0, 17, 4, '#6d4a0f'); circ(ctx, 0, -24, 3, null, '#6d4a0f', 2);
+    ctx.restore();
+  }
+});
+
+def({ key: 'amp', name: 'Amplifier', rar: 'R', desc: 'Doubles the points and mult produced by all 8 surrounding modules. Stacks.',
+  cols: () => [S(-14, -14, 14, -14, 2), S(14, -14, 14, 14, 2), S(14, 14, -14, 14, 2), S(-14, 14, -14, -14, 2)],
+  draw(ctx, m) {
+    ctx.save(); ctx.shadowColor = '#b980ff'; ctx.shadowBlur = 10 + Math.sin(W.frame * 0.08) * 5;
+    rr(ctx, -16, -16, 32, 32, 5); ctx.fillStyle = '#3b2463'; ctx.fill(); ctx.restore(); ctx.strokeStyle = '#b980ff'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#e0c8ff'; ctx.font = 'bold 15px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('×2', 0, 1);
+    ctx.strokeStyle = 'rgba(185,128,255,0.25)'; ctx.lineWidth = 1; ctx.setLineDash([3, 4]); ctx.strokeRect(-38, -38, 76, 76); ctx.setLineDash([]);
+  }
+});
+
+def({ key: 'dup', name: 'Mitosis Membrane', rar: 'R', desc: 'Droplets passing through have a 35% chance to split into two (keeps gold/rainbow). +1 pt per split.',
+  zone: { c: [0, 0, 34] },
+  onZone(m, i) {
+    if (P.t[i] === STEAM || (P.fl[i] & F_DUP)) return;
+    P.fl[i] |= F_DUP;
+    if (Math.random() < 0.35) { const j = addP(P.x[i] + rnd(-2, 2), P.y[i] + rnd(-2, 2), P.vx[i] + rnd(-0.3, 0.3), P.vy[i], P.t[i], P.fl[i]); if (j >= 0) { P.heat[j] = P.heat[i]; pts(m, 1); } }
+  },
+  draw(ctx, m) {
+    const t = W.frame * 0.05; ctx.fillStyle = 'rgba(120,255,160,0.12)'; ctx.strokeStyle = 'rgba(120,255,160,0.7)'; ctx.lineWidth = 2;
+    ctx.beginPath(); for (let k = 0; k <= 40; k++) { const a = k / 40 * Math.PI * 2, r = 34 + Math.sin(a * 5 + t) * 2; ctx[k ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } ctx.fill(); ctx.stroke();
+    circ(ctx, -5, -2, 5, 'rgba(120,255,160,0.35)'); circ(ctx, 6, 3, 4, 'rgba(120,255,160,0.35)');
+  }
+});
+
+def({ key: 'splash', name: 'Splash Pad', rar: 'C', rotSteps: 12, desc: 'Scores on impact — the harder droplets hit it, the more pts (≈1.5 × impact speed).',
+  cols: () => [S(-37, 0, 37, 0, 4, { e: 0.35, f: 0.05 })],
+  onHit(m, i, imp) { if (imp > 0.6 && rep(m, i, 40, 4)) pts(m, Math.max(1, Math.round(imp * 1.5))); },
+  draw(ctx, m) { rr(ctx, -40, -4, 80, 9, 4); ctx.fillStyle = m.flash > 0.3 ? '#9cf5ff' : '#3fb6d0'; ctx.fill(); ctx.strokeStyle = '#155a6a'; ctx.lineWidth = 1.5; ctx.stroke(); for (let k = -4; k <= 4; k++) circ(ctx, k * 9, 0.5, 1.5, 'rgba(255,255,255,0.5)'); }
+});
+
+def({ key: 'turbo', name: 'Turbo Ring', rar: 'U', desc: 'Accelerates droplets passing through it. +2 pts each.',
+  cols: () => [Cc(-35, 0, 3.5), Cc(35, 0, 3.5)], zone: { c: [0, 0, 31] },
+  onZone(m, i) { if (P.t[i] !== STEAM && once(m, i, -1)) { P.vx[i] *= 1.9; P.vy[i] *= 1.9; pts(m, 2); } },
+  draw(ctx, m) { glowRing(ctx, 31, '#ff8a3c', m.flash); posts(ctx); ctx.fillStyle = '#ffb27a'; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(-5 + k * 5, -5); ctx.lineTo(0 + k * 5, 0); ctx.lineTo(-5 + k * 5, 5); ctx.lineTo(-3 + k * 5, 0); ctx.fill(); } }
+});
+
+def({ key: 'vortex', name: 'Vortex', rar: 'U', desc: 'Swirls water around in a whirlpool before flinging it out. +1 pt per droplet per second inside.',
+  zone: { c: [0, 0, 40] },
+  onZone(m, i, lx, ly) {
+    if (!m.held) m.held = new Map();
+    const k = P.id[i], f = (m.held.get(k) || 0) + 1; m.held.set(k, f);
+    if (f > 540) return; // spun out: the vortex lets go of it
+    const d = Math.hypot(lx, ly) + 1, s = P.t[i] === STEAM ? 0.5 : 1;
+    const tx = -ly / d, ty = lx / d, ix = -lx / d, iy = -ly / d;
+    const c = Math.cos(m.rot), sn = Math.sin(m.rot);
+    const fx = (tx * 0.085 + ix * 0.045) * s, fy = (ty * 0.085 + iy * 0.045) * s - (P.t[i] === STEAM ? 0 : G * 0.6);
+    P.vx[i] += c * fx - sn * fy; P.vy[i] += sn * fx + c * fy;
+    if (rep(m, i, 60, 3)) pts(m, 1);
+  },
+  pourStart(m) { if (m.held) m.held.clear(); },
+  draw(ctx, m) { const t = W.frame * 0.12; ctx.lineWidth = 2; for (let k = 0; k < 4; k++) { ctx.strokeStyle = `rgba(110,170,255,${0.15 + k * 0.12})`; ctx.beginPath(); ctx.arc(0, 0, 38 - k * 8, t + k, t + k + 3.5); ctx.stroke(); } circ(ctx, 0, 0, 4, '#1a2f5a'); }
+});
+
+def({ key: 'coin', name: 'Lucky Coin', rar: 'U', desc: 'Every droplet that touches it has a 1.2% chance to add +0.2× mult.',
+  zone: { c: [0, 0, 28] },
+  onZone(m, i) { if (P.t[i] !== STEAM && once(m, i, -1) && Math.random() < 0.012) { mult(m, 0.2); spark(P.x[i], P.y[i], '#ffd700', 8); W.sfx('coin'); } },
+  draw(ctx, m) { const sx = Math.cos(W.frame * 0.04); ctx.save(); ctx.scale(Math.abs(sx) * 0.7 + 0.3, 1); circ(ctx, 0, 0, 21, rgrad(ctx, 0, 0, 21, '#fff2a8', '#c99a12'), '#8a6608', 2); ctx.restore(); ctx.save(); circ(ctx, 0, 0, 28, null, 'rgba(255,215,0,0.18)', 1.5); ctx.scale(Math.abs(sx) * 0.7 + 0.3, 1); ctx.fillStyle = '#8a6608'; ctx.font = 'bold 14px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('☘', 0, 1); ctx.restore(); }
+});
+
+def({ key: 'turbine', name: 'Steam Turbine', rar: 'U', tags: ['steam'], desc: 'Steam rising through it spins the rotor: +3 pts and +0.01× mult per steam puff.',
+  zone: { r: [-38, -38, 38, 38] }, init(m) { m.st.a = 0; m.st.s = 0; },
+  onZone(m, i) { if (P.t[i] === STEAM && once(m, i, -1)) { pts(m, 3); mult(m, 0.01); m.st.s = Math.min(0.5, m.st.s + 0.03); } },
+  frame(m) { m.st.a += m.st.s; m.st.s *= 0.97; },
+  draw(ctx, m) { circ(ctx, 0, 0, 36, 'rgba(255,255,255,0.04)', '#8794a8', 2); ctx.save(); ctx.rotate(m.st.a); for (let k = 0; k < 8; k++) { ctx.rotate(Math.PI / 4); ctx.fillStyle = '#b9c6d8'; ctx.beginPath(); ctx.moveTo(4, 0); ctx.quadraticCurveTo(16, -10, 26, -4); ctx.lineTo(26, 0); ctx.closePath(); ctx.fill(); } ctx.restore(); circ(ctx, 0, 0, 5, '#555'); }
+});
+def({ key: 'condenser', name: 'Condenser Coil', rar: 'C', tags: ['steam'], desc: 'Cools steam back into falling water. +2 pts per droplet condensed.',
+  zone: { r: [-38, -38, 38, 38] },
+  onZone(m, i) { if (P.t[i] === STEAM) { toWater(i); P.vy[i] = 0.4; pts(m, 2); } },
+  draw(ctx, m) { ctx.strokeStyle = m.flash > 0.3 ? '#bdf' : '#6fa8d8'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); for (let k = 0; k < 5; k++) { const y = -28 + k * 14; ctx.moveTo(-31, y); ctx.lineTo(31, y); if (k < 4) ctx.arc(k % 2 ? -31 : 31, y + 7, 7, -Math.PI / 2, Math.PI / 2, k % 2 === 1); } ctx.stroke(); }
+});
+
+def({ key: 'rod', name: 'Lightning Rod', rar: 'R', desc: 'Rain from clouds that strikes it is electrified: +0.04× mult each. Other droplets: +1 pt.',
+  cols: () => [S(0, -28, 0, 34, 2.2, { e: 0.1 }), Cc(0, -31, 3.5)],
+  onHit(m, i) { if (!once(m, i, -1)) return; if (P.fl[i] & F_RAIN) { mult(m, 0.04); if (Math.random() < 0.2) { spark(P.x[i], P.y[i], '#fff36b', 5); W.sfx('zap'); } } else pts(m, 1); },
+  draw(ctx, m) { lineW(ctx, 0, -28, 0, 36, 4, '#c0c6cf'); lineW(ctx, -10, 36, 10, 36, 4, '#6d737c'); circ(ctx, 0, -31, 4.5, '#ffe36b', null); if (m.flash > 0.3) { ctx.strokeStyle = '#fff36b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -36); ctx.lineTo(-6, -24); ctx.lineTo(3, -20); ctx.lineTo(-4, -8); ctx.stroke(); } }
+});
+
+def({ key: 'duck', name: 'Rubber Duck', rar: 'C', desc: 'Squeaks every 25 droplet hits for +0.25× mult.',
+  cols: () => [Cc(0, 4, 18, { e: 0.5 })], init(m) { m.st.h = 0; }, pourStart(m) { m.st.h = 0; },
+  onHit(m, i) { if (rep(m, i, 30, 4) && ++m.st.h % 25 === 0) { mult(m, 0.25); W.sfx('squeak'); } },
+  draw(ctx, m) {
+    const b = m.flash * 2;
+    ctx.fillStyle = '#ffd23c'; ctx.beginPath(); ctx.ellipse(2, 8 + b, 17, 11, 0, 0, 7); ctx.fill(); circ(ctx, -8, -6 + b, 10, '#ffd23c');
+    ctx.fillStyle = '#ff8a1c'; ctx.beginPath(); ctx.moveTo(-17, -6 + b); ctx.lineTo(-25, -3 + b); ctx.lineTo(-17, -1 + b); ctx.fill(); circ(ctx, -10, -9 + b, 2, '#222');
+    ctx.fillStyle = '#e6b52a'; ctx.beginPath(); ctx.ellipse(6, 6 + b, 8, 5, -0.4, 0, 7); ctx.fill();
+    ctx.fillStyle = '#556'; ctx.font = '9px system-ui'; ctx.textAlign = 'center'; ctx.fillText(25 - (m.st.h % 25), 18, -12);
+  }
+});
+
+def({ key: 'spring', name: 'Artesian Spring', rar: 'R', desc: 'Bubbles up 150 extra droplets of fresh water during each pour.',
+  cols: () => [S(-30, 30, 30, 30, 3)], init(m) { m.st.n = 0; }, pourStart(m) { m.st.n = 0; },
+  update(m) { if (W.emitting && m.st.n < 150 && W.step % 2 === 0) { if (addP(m.cx + rnd(-6, 6), m.cy + 18, rnd(-0.9, 0.9), -3.2 + rnd(-0.3, 0.3), WATER, 0) >= 0) m.st.n++; } },
+  draw(ctx) { ctx.fillStyle = grad(ctx, 0, 14, 0, 34, '#6f7c58', '#3c4530'); ctx.beginPath(); ctx.ellipse(0, 28, 32, 8, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#2a3020'; ctx.beginPath(); ctx.ellipse(0, 24, 8, 3, 0, 0, 7); ctx.fill(); }
+});
+
+def({ key: 'sieve', name: 'Sieve Grate', rar: 'C', desc: 'A row of bars that breaks a stream into a spray of droplets. +1 pt per droplet.',
+  cols: () => [-34, -17, 0, 17, 34].map(x => Cc(x, 0, 3.4, { e: 0.3 })),
+  onHit(m, i) { if (once(m, i, -1)) pts(m, 1); },
+  draw(ctx, m) { lineW(ctx, -39, 0, 39, 0, 1.5, '#555'); for (const x of [-34, -17, 0, 17, 34]) circ(ctx, x, 0, 4, m.flash > 0.3 ? '#ddd' : '#9aa', '#555', 1); }
+});
+
+def({ key: 'elbow', name: 'Elbow Pipe', rar: 'C', rotSteps: 4, desc: 'Catches water from above and channels it out sideways. +1 pt per droplet.',
+  cols: () => [S(-37, -38, -15, -16, 3), S(-15, -16, -15, 12, 3), S(-15, 12, 38, 22, 3), S(37, -38, 15, -16, 3), S(15, -16, 38, -2, 3)],
+  zone: { r: [-15, -22, 38, 14] },
+  onZone(m, i) { if (P.t[i] !== STEAM && once(m, i, -1)) pts(m, 1); },
+  draw(ctx, m) {
+    ctx.fillStyle = 'rgba(80,140,90,0.18)'; ctx.beginPath(); ctx.moveTo(-37, -38); ctx.lineTo(-15, -16); ctx.lineTo(-15, 12); ctx.lineTo(38, 22); ctx.lineTo(38, -2); ctx.lineTo(15, -16); ctx.lineTo(37, -38); ctx.fill();
+    ctx.strokeStyle = '#5fa36b'; ctx.lineWidth = 6; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-37, -38); ctx.lineTo(-15, -16); ctx.lineTo(-15, 12); ctx.lineTo(38, 22); ctx.stroke(); ctx.beginPath(); ctx.moveTo(37, -38); ctx.lineTo(15, -16); ctx.lineTo(38, -2); ctx.stroke();
+  }
+});
+
+def({ key: 'moss', name: 'Mossy Stone', rar: 'U', desc: 'Grows! +1 pt per droplet hit, and +1 more permanently after any pour where it is hit by 80+ droplets.',
+  cols: () => [Cc(0, 0, 19, { e: 0.2 })], init(m) { m.st.lvl = 1; m.st.h = 0; }, pourStart(m) { m.st.h = 0; },
+  onHit(m, i) { if (once(m, i, -1)) { pts(m, m.st.lvl); m.st.h++; } },
+  pourEnd(m) { if (m.st.h >= 80) { m.st.lvl++; W.popups.push({ x: m.cx, y: m.cy - 40, txt: 'Moss grew to +' + m.st.lvl, col: '#b8f0a0', life: 2, kind: 'note' }); } },
+  draw(ctx, m) { ctx.fillStyle = rgrad(ctx, 0, 0, 18, '#8c8f99', '#45474f'); ctx.beginPath(); ctx.ellipse(0, 0, 21, 19, -0.2, 0, 7); ctx.fill(); ctx.fillStyle = '#5bbf4a'; ctx.beginPath(); ctx.ellipse(-2, -12, Math.min(20, 14 + m.st.lvl), 7, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = 'bold 10px system-ui'; ctx.textAlign = 'center'; ctx.fillText(m.st.lvl, 0, 6); }
+});
+
+def({ key: 'barrel', name: 'Rain Barrel', rar: 'U', desc: 'Holds water. At the end of each pour, +0.015× mult per droplet still inside.',
+  cols: () => [S(-34, -32, -31, 32, 3.5), S(-31, 32, 31, 32, 3.5), S(31, 32, 34, -32, 3.5)], zone: { r: [-29, -32, 29, 29] },
+  init(m) { m.st.c = 0; m.st.prev = 0; },
+  onZone(m, i) { if (P.t[i] !== STEAM) m.st.c++; }, update(m) { m.st.prev = m.st.c; m.st.c = 0; },
+  pourEnd(m) { if (m.st.prev > 0) mult(m, m.st.prev * 0.015); },
+  draw(ctx, m) { ctx.fillStyle = grad(ctx, -30, 0, 30, 0, '#7a4d26', '#4a2c12'); ctx.beginPath(); ctx.moveTo(-38, -33); ctx.lineTo(-35, 36); ctx.lineTo(35, 36); ctx.lineTo(38, -33); ctx.lineTo(31, -33); ctx.lineTo(28, 29); ctx.lineTo(-28, 29); ctx.lineTo(-31, -33); ctx.fill(); lineW(ctx, -33, -10, -24, -10, 3, '#888'); lineW(ctx, 24, -10, 33, -10, 3, '#888'); lineW(ctx, -33, 18, -24, 18, 3, '#888'); lineW(ctx, 24, 18, 33, 18, 3, '#888'); ctx.fillStyle = '#ffd6a0'; ctx.font = '10px system-ui'; ctx.textAlign = 'center'; ctx.fillText(m.st.prev || '', 0, 44); }
+});
+
+def({ key: 'piston', name: 'Piston Pusher', rar: 'U', rotSteps: 4, dyn: true, desc: 'A paddle that rhythmically shoves water sideways. +1 pt per droplet shoved.',
+  init(m) { m.st.p = 0; m.st.v = 0; },
+  cols(m) { const x = -26 + m.st.p; return [S(x, -26, x, 26, 3.5, { e: 0.2 })]; },
+  surfV(m) { return [Math.cos(m.rot) * m.st.v, Math.sin(m.rot) * m.st.v]; },
+  onHit(m, i) { if (m.st.v > 0 && rep(m, i, 60, 3)) pts(m, 1); },
+  update(m) { const p0 = m.st.p; m.st.p = 26 + Math.sin(W.step * 0.022) * 26; m.st.v = m.st.p - p0; m.surfV = DEFS.piston.surfV; buildCols(m); },
+  draw(ctx, m) { const x = -26 + m.st.p; rr(ctx, -38, -10, 8, 20, 2); ctx.fillStyle = '#556'; ctx.fill(); lineW(ctx, -32, 0, x, 0, 5, '#9aa4b4'); rr(ctx, x - 4, -28, 8, 56, 3); ctx.fillStyle = '#d65a5a'; ctx.fill(); }
+});
+
+def({ key: 'siphon', name: 'Siphon', rar: 'R', desc: 'Drains droplets away for good — but each one adds +0.012× mult.',
+  zone: { c: [0, 8, 14] }, cols: () => [S(-37, -32, -14, 18, 3), S(37, -32, 14, 18, 3)],
+  onZone(m, i) { if (P.t[i] !== STEAM) { killP(i); mult(m, 0.012); } },
+  draw(ctx, m) { ctx.fillStyle = '#2c1f3d'; ctx.beginPath(); ctx.moveTo(-40, -33); ctx.lineTo(-16, 21); ctx.lineTo(16, 21); ctx.lineTo(40, -33); ctx.fill(); ctx.strokeStyle = '#ff5d73'; ctx.lineWidth = 2; ctx.stroke(); const t = W.frame * 0.15; ctx.strokeStyle = 'rgba(255,93,115,0.6)'; ctx.beginPath(); ctx.arc(0, 8, 8, t, t + 4); ctx.stroke(); }
+});
+
+// ---------- instant cards (not placed)
+const INSTANTS = [
+  { key: 'i_faucet', name: 'Wider Faucet', rar: 'C', instant: true, desc: '+80 droplets per pour.', apply() { W.pourSize += 80; } },
+  { key: 'i_funnel', name: 'Funnel Polish', rar: 'U', instant: true, desc: 'Upgrade the lowest-valued funnel by +2 pts per droplet.', apply() { let k = 0; for (let j = 1; j < NF; j++) if (W.funnels[j] < W.funnels[k]) k = j; W.funnels[k] += 2; } },
+  { key: 'i_pour', name: 'Extra Pour', rar: 'R', instant: true, desc: '+1 pour every round from now on.', apply(G) { G.poursPerRound++; } },
+  { key: 'i_reroll', name: 'Tip Jar', rar: 'C', instant: true, desc: '+3 rerolls.', apply(G) { G.rerolls += 3; } },
+  { key: 'i_allfunnel', name: 'Gilded Funnels', rar: 'R', instant: true, desc: 'Every funnel gets +1 pt per droplet.', apply() { for (let j = 0; j < NF; j++) W.funnels[j] += 1; } },
+];
+for (const d of INSTANTS) DEFS[d.key] = d;
+
+// ===================== PHYSICAL MODULES: hinges, tanks, floating bodies =====================
+// A hinge is a rigid part that rotates about a pivot. Water impacts (and ducks/marbles) apply
+// torque; the part's own weight, counterweight or spring applies torque back; stops limit travel.
+// Geometry is written unmirrored with the pivot at H.px,H.py; buildCols mirrors it if flipped.
+function hingePt(m, H, x, y) { const c = Math.cos(m.st.a), s = Math.sin(m.st.a); return [H.px + c * x - s * y, H.py + s * x + c * y]; }
+function hingeSeg(m, H, ax, ay, bx, by, th, o) { const a = hingePt(m, H, ax, ay), b = hingePt(m, H, bx, by); return S(a[0], a[1], b[0], b[1], th, o); }
+function hingePivotW(m, H) { return tf(m, H.px * (m.mir || 1), H.py); }
+function hingePush(m, H, x, y, fx, fy) { // world-space force at a world point
+  const p = hingePivotW(m, H), rx = x - p[0], ry = y - p[1];
+  m.st.w += (m.mir || 1) * (rx * fy - ry * fx) / H.I;
+}
+function hingeSurfV(m, x, y) { const H = m.def.H, p = hingePivotW(m, H), w = (m.mir || 1) * m.st.dw; return [-w * (y - p[1]), w * (x - p[0])]; }
+function hingeStep(m, selfTorque) {
+  const H = m.def.H, s = m.st, a0 = s.a;
+  s.w += selfTorque(s.a) / H.I; s.w *= H.damp;
+  if (s.w > H.wmax) s.w = H.wmax; else if (s.w < -H.wmax) s.w = -H.wmax;
+  s.a += s.w; s.stop = 0;
+  if (H.min != null && s.a < H.min) { s.stop = -Math.abs(s.w); s.a = H.min; s.w = -s.w * H.bounce; }
+  if (H.max != null && s.a > H.max) { s.stop = Math.abs(s.w); s.a = H.max; s.w = -s.w * H.bounce; }
+  s.dw = s.a - a0; m.surfV = hingeSurfV; buildCols(m);
+}
+// over-centre spring: pushes toward whichever stop the hinge is nearer (+OS at max, -OS at min).
+// Paired with a bias it gives snap action with hysteresis: trips only past a threshold, resets only well below it.
+function overCentre(H, a, OS) { const mid = (H.min + H.max) / 2, half = (H.max - H.min) / 2; return OS * G * Math.sin(Math.max(-1, Math.min(1, (a - mid) / half)) * Math.PI / 2); }
+const hingeHit = (m, i, imp, nx, ny) => hingePush(m, m.def.H, P.x[i], P.y[i], -nx * imp, -ny * imp);
+const hingeBody = (m, x, y, fx, fy) => hingePush(m, m.def.H, x, y, fx, fy);
+
+// ---------- Dipping Seesaw (shishi-odoshi): a cup on one arm, a counterweight on the other. The cup
+// fills until the water's torque beats the counterweight, dips, pours itself out, then swings back up.
+def({ key: 'seesaw', name: 'Dipping Seesaw', rar: 'U', dyn: true, mirror: true, rotSteps: 2,
+  desc: 'A scoop on a counterweighted arm. It fills, tips once full, pours itself out, then clacks back up. Feed it a moderate stream: a full torrent pins it down. +0.25× per dip.',
+  H: { px: 22, py: -4, I: 7000, damp: 0.99, min: -1.75, max: 0.2, bounce: 0.25, wmax: 0.09 },
+  init(m) { m.st.a = 0.2; m.st.w = 0; m.st.dw = 0; m.st.down = false; }, pourStart(m) { m.st.a = 0.2; m.st.w = 0; m.st.down = false; },
+  // geometry relative to the pivot: scoop at the far left end of a long arm, counterweight on the short right arm
+  cols(m) {
+    const H = m.def.H;
+    return [hingeSeg(m, H, -52, -14, -51, 8, 2.5, { e: 0.05 }), hingeSeg(m, H, -51, 8, -35, 8, 2.5, { e: 0.05, f: 0.02 }), hingeSeg(m, H, -35, 8, -35, -22, 2.5, { e: 0.05 }),
+      hingeSeg(m, H, -35, 0, 6, 0, 2.5, { e: 0.1 }), S(22, -10, 22, -38, 2.5)];
+  },
+  // water landing in the scoop mostly churns: only a fraction of the stream's momentum reaches the arm, so weight decides when it dips
+  onHit(m, i, imp, nx, ny) { hingeHit(m, i, Math.min(imp, G * 3) + imp * SEESAW_IMP, nx, ny); }, onBodyHit: hingeBody,
+  update(m) {
+    const s = m.st;
+    // counterweight lifts the scoop; an over-centre spring snaps it to whichever end it is nearer.
+    // Net effect: it tips only when the scoop is full, and returns only once it has nearly emptied.
+    hingeStep(m, a => SEESAW_K * G + overCentre(m.def.H, a, SEESAW_OS));
+    if (!s.down && s.a < -0.6) { s.down = true; mult(m, 0.25); W.sfx('whoosh'); }
+    else if (s.down && s.a >= 0.15) { s.down = false; W.sfx('clunk'); W.shake = Math.max(W.shake, 1.2); }
+  },
+  draw(g, m) {
+    const H = m.def.H;
+    rod(g, 22, -4, 22, -38, 4, MAT.iron); rod(g, 12, -38, 32, -38, 4, MAT.iron);
+    g.save(); g.translate(H.px, H.py); g.rotate(m.st.a);
+    rod(g, -35, 0, 8, 0, 5, MAT.wood); rod(g, 6, 0, 12, 14, 3, MAT.iron);
+    g.fillStyle = ball(g, 12, 15, 7, MAT.iron); g.beginPath(); g.arc(12, 15, 7, 0, 7); g.fill();
+    seesawScoop(g); g.fillStyle = 'rgba(0,0,0,0.25)'; poly(g, [-49, -14, -49, 6, -37, 6, -37, -22]); g.fill();
+    g.restore();
+    g.fillStyle = ball(g, H.px, H.py, 5, MAT.brass); g.beginPath(); g.arc(H.px, H.py, 5, 0, 7); g.fill();
+  }
+});
+let DUCK_RHO = 0.28;
+let LEAK_TOP = 12;
+let FLAP_K = 500, FLAP_LATCH = 700;
+let GATE_K = 1400, GATE_LATCH = 2400;
+let SEESAW_IMP = 0.08, SEESAW_OS = 200;
+let SEESAW_K = 300;
+function seesawScoop(g) { vessel(g, [-54, -15, -53, 11, -33, 11, -33, -23], [-49, -15, -49, 6, -37, 6, -37, -23], ['#a8d47a', '#5f9a3a', '#3d6a22', '#1f3a10']); }
+DEFS.seesaw.front = (g, m) => { const H = m.def.H; g.save(); g.translate(H.px, H.py); g.rotate(m.st.a); seesawScoop(g); g.restore(); };
+
+// ---------- Spring Flap: a board hinged at one end on a spring. Weight pushes it down; when the load
+// slides off, the spring snaps it back up and flings whatever is still on it.
+def({ key: 'flap', name: 'Spring Flap', rar: 'C', dyn: true, mirror: true, rotSteps: 2,
+  desc: 'A sprung, latched trapdoor. A burst of water or a marble knocks it open; once the load is gone it snaps shut and flings what is left. A steady stream just holds it open. +0.08× per snap.',
+  H: { px: -36, py: 0, I: 5200, damp: 0.975, min: 0, max: 1.15, bounce: 0.35, wmax: 0.09 },
+  init(m) { m.st.a = 0; m.st.w = 0; m.st.dw = 0; m.st.last = -99; }, pourStart(m) { m.st.w = 0; m.st.a = 0; },
+  cols(m) { const H = m.def.H; return [hingeSeg(m, H, 0, 0, 72, 0, 3.5, { e: 0.1, f: 0.02 }), S(-36, 0, -36, 30, 2.5)]; },
+  onHit(m, i, imp, nx, ny) { hingeHit(m, i, imp, nx, ny); if (once(m, i, -1)) pts(m, 1); },
+  onBodyHit: hingeBody,
+  update(m) {
+    const s = m.st;
+    hingeStep(m, a => -FLAP_K * G * (1 + a) - FLAP_LATCH * G * Math.exp(-a / 0.06)); // spring + latch: snaps open under load, snaps shut once unloaded
+    if (s.stop < -0.012 && W.frame - s.last > 18) { s.last = W.frame; mult(m, 0.08); W.sfx('clunk'); sprayAt(m.cx, m.cy - 4, 0, -1, 4, 2); }
+  },
+  draw(g, m) {
+    const H = m.def.H;
+    rod(g, -36, 0, -36, 32, 5, MAT.iron); rod(g, -42, 32, -30, 32, 4, MAT.iron);
+    // coil spring from the post to the board
+    const a = m.st.a, bx = H.px + Math.cos(a) * 26, by = H.py + Math.sin(a) * 26;
+    g.strokeStyle = '#c9d2d0'; g.lineWidth = 1.6; g.beginPath();
+    for (let k = 0; k <= 12; k++) { const t = k / 12, x = -36 + (bx + 36) * t + (k % 2 ? 4 : -4) * (k && k < 12 ? 1 : 0), y = 26 + (by - 26) * t; g[k ? 'lineTo' : 'moveTo'](x, y); }
+    g.stroke();
+    g.save(); g.translate(H.px, H.py); g.rotate(a); woodPlank(g, -2, 74, 3.5, m); rivet(g, 66, 0); g.restore();
+    g.fillStyle = ball(g, H.px, H.py, 5, MAT.brass); g.beginPath(); g.arc(H.px, H.py, 5, 0, 7); g.fill();
+  }
+});
+
+// ---------- Float Gate: a hopper whose floor is a counterweighted trapdoor. It holds water back until
+// the load outweighs the counterweight, then swings open and releases everything at once.
+def({ key: 'gate', name: 'Float Gate', rar: 'R', dyn: true, mirror: true, rotSteps: 2,
+  desc: 'A hopper with a counterweighted trapdoor. It holds water until the weight beats the counterweight, then releases it all in one wave. Cycles best on a moderate flow. +0.008× per droplet released.',
+  H: { px: -17, py: 19, I: 4200, damp: 0.96, min: 0, max: 1.52, bounce: 0.1, wmax: 0.1 },
+  init(m) { m.st.a = 0; m.st.w = 0; m.st.dw = 0; m.st.cnt = 0; m.st.prev = 0; m.st.open = false; }, pourStart(m) { m.st.a = 0; m.st.w = 0; m.st.open = false; },
+  cols(m) { const H = m.def.H; return [S(-38, -36, -17, 16, 3), S(38, -36, 17, 16, 3), hingeSeg(m, H, 0, 0, 34, 0, 3, { e: 0.05, f: 0.05 })]; },
+  zone: { f(m, x, y) { return y > -36 && y < 18 && Math.abs(x) < 17 + (16 - y) * 21 / 52; } },
+  onZone(m, i) { if (P.t[i] !== STEAM) m.st.cnt++; },
+  onHit: hingeHit, onBodyHit: hingeBody,
+  update(m) {
+    const s = m.st; s.prev = s.cnt; s.cnt = 0;
+    // a latch holds the door shut until the load beats it, then lets go sharply; only the counterweight then acts,
+    // so the door bursts fully open and swings shut (re-latching) once the hopper has drained
+    hingeStep(m, a => -GATE_K * G - GATE_LATCH * G * Math.exp(-a / 0.06));
+    if (!s.open && s.a > 0.3) { s.open = true; if (s.prev > 4) { mult(m, 0.008 * s.prev); W.sfx('whoosh'); W.shake = Math.max(W.shake, 3); } }
+    else if (s.open && s.a < 0.05) { s.open = false; W.sfx('clunk'); }
+  },
+  draw(g, m) {
+    const H = m.def.H, a = m.st.a;
+    vessel(g, [-42, -37, -20, 18, -14, 18, -35, -37], [-38, -37, -17, 14, -17, 14, -38, -37], MAT.verd);
+    vessel(g, [42, -37, 20, 18, 14, 18, 35, -37], [38, -37, 17, 14, 17, 14, 38, -37], MAT.verd);
+    g.fillStyle = 'rgba(0,0,0,0.2)'; poly(g, [-36, -36, 36, -36, 17, 16, -17, 16]); g.fill();
+    // counterweight arm on the hinge
+    g.save(); g.translate(H.px, H.py); g.rotate(a);
+    rod(g, 0, 0, -20, 0, 3.5, MAT.iron);
+    g.fillStyle = ball(g, -22, 4, 7, MAT.iron); g.beginPath(); g.arc(-22, 4, 7, 0, 7); g.fill();
+    rr(g, -1, -3, 37, 6, 3); g.fillStyle = lin(g, 0, -3, 0, 3, MAT.copper); g.fill(); strokeIn(g, MAT.copper[3]);
+    rivet(g, 30, 0, 1.6);
+    g.restore();
+    g.fillStyle = ball(g, H.px, H.py, 4.5, MAT.brass); g.beginPath(); g.arc(H.px, H.py, 4.5, 0, 7); g.fill();
+    // load gauge
+    const f = Math.min(1, m.st.prev / 60); g.fillStyle = 'rgba(0,0,0,0.5)'; rr(g, -18, 30, 36, 5, 2.5); g.fill(); g.fillStyle = f > 0.85 ? '#ffb08a' : '#5fc3ff'; rr(g, -18, 30, 36 * f, 5, 2.5); g.fill();
+  }
+});
+
+// ---------- Turnstile: a free-spinning cross on a ratchet; it only turns one way (flip to reverse).
+def({ key: 'turnstile', name: 'Ratchet Turnstile', rar: 'C', dyn: true, mirror: true, rotSteps: 2,
+  desc: 'A four-armed turnstile on a ratchet that only spins one way: water on its free side whirls it round, water on the other side is blocked. Flip to reverse. +2 pts per quarter turn, +0.02× per full turn.',
+  H: { px: 0, py: 0, I: 3800, damp: 0.994, min: null, max: null, bounce: 0, wmax: 0.11 },
+  init(m) { m.st.a = 0; m.st.w = 0; m.st.dw = 0; m.st.acc = 0; m.st.click = 0; m.st.q = 0; }, pourStart(m) { m.st.w = 0; m.st.acc = 0; m.st.q = 0; },
+  cols(m) { const H = m.def.H, a = [Cc(0, 0, 6, { e: 0.1 })]; for (let k = 0; k < 4; k++) { const t = k * Math.PI / 2; a.push(hingeSeg(m, H, Math.cos(t) * 6, Math.sin(t) * 6, Math.cos(t) * 36, Math.sin(t) * 36, 3, { e: 0.15, f: 0.06 })); } return a; },
+  onHit: hingeHit, onBodyHit: hingeBody,
+  update(m) {
+    const s = m.st; if (s.w < 0) { s.w = 0; s.click++; } // the ratchet pawl
+    hingeStep(m, () => 0);
+    s.acc += Math.abs(s.dw); while (s.acc >= Math.PI / 2) { s.acc -= Math.PI / 2; pts(m, 2); if (++s.q % 4 === 0) mult(m, 0.02); }
+  },
+  draw(g, m) {
+    const a = m.st.a;
+    g.strokeStyle = 'rgba(255,255,255,0.06)'; g.lineWidth = 1; g.beginPath(); g.arc(0, 0, 37, 0, 7); g.stroke();
+    for (let k = 0; k < 4; k++) { const t = a + k * Math.PI / 2; g.save(); g.rotate(t); rr(g, 5, -3.5, 33, 7, 3.5); g.fillStyle = lin(g, 0, -3.5, 0, 3.5, MAT.verd); g.fill(); strokeIn(g, MAT.verd[3]); rivet(g, 33, 0, 1.6); g.restore(); }
+    g.fillStyle = ball(g, 0, 0, 8, MAT.brass); g.beginPath(); g.arc(0, 0, 8, 0, 7); g.fill();
+    // ratchet teeth + pawl
+    g.strokeStyle = MAT.brass[3]; g.lineWidth = 1.2; for (let k = 0; k < 8; k++) { const t = a + k * Math.PI / 4; g.beginPath(); g.moveTo(Math.cos(t) * 5, Math.sin(t) * 5); g.lineTo(Math.cos(t + 0.3) * 8, Math.sin(t + 0.3) * 8); g.stroke(); }
+    rod(g, -14, -14, -6, -7, 2, MAT.iron);
+  }
+});
+
+// ---------- Leaky Tank: a tank with a hole low in one wall. The jet leaves faster the deeper the
+// water above the hole (Torricelli), and scores by how fast each droplet leaves.
+def({ key: 'leaky', name: 'Leaky Tank', rar: 'U', mirror: true, rotSteps: 2,
+  desc: 'A tank with a small hole near the bottom. The deeper the water, the harder the jet shoots, and each droplet scores by the square of its speed. Keep it full.',
+  cols: () => [S(-34, -36, -34, 30, 3), S(-34, 30, 34, 30, 3), S(34, -36, 34, LEAK_TOP, 3), S(40, 30, 34, 30, 2)],
+  zone: { r: [30, 10, 46, 32] },
+  onZone(m, i) { if (P.t[i] !== STEAM && P.vx[i] * (m.mir || 1) > 0.4 && once(m, i, -1)) { const sp = Math.hypot(P.vx[i], P.vy[i]); m.st.jet = Math.max(m.st.jet || 0, sp); pts(m, Math.max(1, Math.round(sp * sp * 0.9))); } },
+  init(m) { m.st.jet = 0; m.st.cnt = 0; m.st.prev = 0; },
+  frame(m) { m.st.jet *= 0.95; },
+  draw(g, m) {
+    vessel(g, [-38, -37, -38, 34, 38, 34, 38, -37], [-31, -37, -31, 27, 31, 27, 31, -37], MAT.copper);
+    g.fillStyle = 'rgba(0,0,0,0.3)'; poly(g, [-31, -37, -31, 27, 31, 27, 31, -37]); g.fill();
+    g.fillStyle = '#0b1416'; rr(g, 30, LEAK_TOP + 3, 9, 26 - LEAK_TOP, 3); g.fill(); // the hole
+    g.strokeStyle = MAT.brass[1]; g.lineWidth = 2; g.beginPath(); g.ellipse(36, (LEAK_TOP + 30) / 2, 3, (30 - LEAK_TOP) / 2 - 1, 0, 0, 7); g.stroke();
+    for (const y of [-26, -8]) { rivet(g, -34.5, y, 1.7); rivet(g, 34.5, y, 1.7); }
+    // jet speed dial
+    const j = Math.min(1, (m.st.jet || 0) / 5); g.fillStyle = '#efe6cf'; g.beginPath(); g.arc(-14, 34, 6, 0, 7); g.fill(); strokeIn(g, MAT.brass[2], 1.4);
+    g.strokeStyle = '#a02010'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(-14, 34); const t = Math.PI * (0.8 + j * 1.4); g.lineTo(-14 + Math.cos(t) * 5, 34 + Math.sin(t) * 5); g.stroke();
+  }
+});
+
+// ---------- Duck Pond: a tub with a low lip. Its duck floats up as the tub fills and rides the
+// overflow out, then bobs along wherever the water takes it.
+def({ key: 'pond', name: 'Duck Pond', rar: 'R', mirror: true, rotSteps: 2,
+  desc: 'Releases a floating rubber duck that rides the overflow and drifts wherever the water carries it. +0.1× for each module it touches, and +0.4× per basin point if it lands in a basin.',
+  // a spillway (gently sloped lip) so the overflow runs deep enough to carry the duck out
+  cols: () => [S(-36, -30, -34, 28, 3), S(-34, 28, 8, 28, 3), S(8, 28, 38, 8, 3)],
+  pourStart(m) { m.st.duck = addBody({ kind: 'duck', x: m.cx - 14 * m.mir, y: m.cy + 14, r: 11, density: DUCK_RHO, e: 0.25, f: 0.03, owner: m }); },
+  draw(g, m) {
+    pondTub(g); g.fillStyle = 'rgba(0,0,0,0.3)'; poly(g, [-33, 6, -31, 25, 8, 25, 36, 6]); g.fill();
+    if (!W.bodies.some(b => b.owner === m)) { g.save(); g.translate(-8, 15); g.scale(0.62, 0.62); A.duck(g, { flash: 0, st: { h: 0 } }, true); g.restore(); }
+  }
+});
+function pondTub(g) { vessel(g, [-40, -31, -38, 32, 10, 32, 41, 9], [-33, -31, -31, 25, 7, 25, 36, 5], MAT.wood); rod(g, -40, 6, -32, 6, 3, MAT.iron); }
+DEFS.pond.front = (g) => pondTub(g);
+
+// ---------- Marble Hopper: drops heavy steel marbles into the flow during the pour.
+def({ key: 'hopper', name: 'Marble Hopper', rar: 'U',
+  desc: 'Drops 4 heavy steel marbles during the pour. Water shoves them around; each module a marble strikes scores +5 pts, and a marble landing in a basin scores 20× its value.',
+  cols: () => [S(-30, -30, -10, 8, 2.5), S(30, -30, 10, 8, 2.5)],
+  init(m) { m.st.n = 0; m.st.t = 0; }, pourStart(m) { m.st.n = 0; m.st.t = 40; },
+  update(m) {
+    const s = m.st; if (s.n >= 4 || !W.emitting) return;
+    if (--s.t <= 0) { s.t = 210; s.n++; addBody({ kind: 'marble', x: m.cx + rnd(-1, 1), y: m.cy + 24, vy: 0.5, r: 7.5, density: 6, e: 0.35, f: 0.01, owner: m }); W.sfx('clunk'); }
+  },
+  draw(g, m) {
+    vessel(g, [-34, -32, -12, 10, -12, 18, 12, 18, 12, 10, 34, -32], [-28, -32, -8, 6, -8, 18, 8, 18, 8, 6, 28, -32], MAT.brass);
+    const left = 4 - (m.st.n || 0);
+    for (let k = 0; k < left; k++) { const x = -12 + k * 8, y = -10 - (k % 2) * 7; g.fillStyle = ball(g, x, y, 5, ['#ffffff', '#c9d2d0', '#66706e', '#262c2b']); g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); }
+    rod(g, -10, 20, 10, 20, 3, MAT.brass);
+  }
+});
+
+// ===================== MODULE ART (pump-house materials) =====================
+// Overrides each module's draw(). Geometry matches the colliders in modules.js; light comes from the upper left.
+const MAT = {
+  brass: ['#fbe7a6', '#d6aa4f', '#8a6420', '#4d3610'],
+  copper: ['#ffc39a', '#c8743f', '#7d3c1b', '#43200e'],
+  verd: ['#b7ecd9', '#5fae97', '#2f6a5b', '#173a32'],
+  iron: ['#8b9693', '#56615e', '#2f3836', '#171d1c'],
+  wood: ['#e0a96a', '#a8723f', '#6e4520', '#3d2510'],
+  enamelRed: ['#ff9c7c', '#d9482a', '#8c2512', '#4a1206'],
+};
+function lin(g, x0, y0, x1, y1, stops) { const gr = g.createLinearGradient(x0, y0, x1, y1); stops.forEach((c, k) => gr.addColorStop(k / (stops.length - 1), c)); return gr; }
+function ball(g, x, y, r, m) { const gr = g.createRadialGradient(x - r * 0.4, y - r * 0.45, r * 0.05, x, y, r); gr.addColorStop(0, m[0]); gr.addColorStop(0.45, m[1]); gr.addColorStop(0.85, m[2]); gr.addColorStop(1, m[3]); return gr; }
+function rod(g, ax, ay, bx, by, w, m) { // cylindrical bar shaded across its width
+  const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1, nx = -dy / L * w / 2, ny = dx / L * w / 2;
+  g.strokeStyle = lin(g, ax - nx, ay - ny, ax + nx, ay + ny, [m[0], m[1], m[2], m[3]]); g.lineWidth = w; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
+}
+function rivet(g, x, y, r) { r = r || 2.2; g.fillStyle = ball(g, x, y, r, MAT.brass); g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+function poly(g, pts) { g.beginPath(); g.moveTo(pts[0], pts[1]); for (let k = 2; k < pts.length; k += 2) g.lineTo(pts[k], pts[k + 1]); g.closePath(); }
+function strokeIn(g, col, w) { g.strokeStyle = col; g.lineWidth = w || 1; g.stroke(); }
+function glow(g, col, blur, fn) { g.save(); g.shadowColor = col; g.shadowBlur = blur; fn(); g.restore(); }
+function hot(m) { return Math.min(1, m.flash || 0); }
+function woodPlank(g, x0, x1, th, m) {
+  const h = th * 2 + 2;
+  g.fillStyle = lin(g, 0, -h / 2, 0, h / 2, [MAT.wood[0], MAT.wood[1], MAT.wood[2]]); rr(g, x0, -h / 2, x1 - x0, h, h / 2); g.fill();
+  g.strokeStyle = 'rgba(60,30,10,0.35)'; g.lineWidth = 0.8;
+  for (let k = 0; k < 3; k++) { g.beginPath(); const y = -h / 2 + 2 + k * (h - 4) / 2; g.moveTo(x0 + 4, y); g.bezierCurveTo(x0 + (x1 - x0) * 0.3, y + 1.2, x0 + (x1 - x0) * 0.6, y - 1.2, x1 - 4, y); g.stroke(); }
+  rr(g, x0, -h / 2, x1 - x0, h, h / 2); strokeIn(g, MAT.wood[3], 1.2);
+  if (hot(m) > 0.2) { g.fillStyle = `rgba(255,240,200,${hot(m) * 0.25})`; rr(g, x0, -h / 2, x1 - x0, h, h / 2); g.fill(); }
+}
+function postPair(g) { for (const x of [-35, 35]) { g.fillStyle = ball(g, x, 0, 5, MAT.brass); g.beginPath(); g.arc(x, 0, 5, 0, 7); g.fill(); } }
+function ringArt(g, m, mat, glowCol) {
+  const f = hot(m);
+  glow(g, glowCol, 6 + f * 16, () => { g.strokeStyle = lin(g, -31, -31, 31, 31, [mat[0], mat[1], mat[2]]); g.lineWidth = 5; g.beginPath(); g.arc(0, 0, 31, 0, 7); g.stroke(); });
+  g.strokeStyle = 'rgba(255,255,255,0.45)'; g.lineWidth = 1; g.beginPath(); g.arc(0, 0, 31, Math.PI * 1.05, Math.PI * 1.6); g.stroke();
+  g.strokeStyle = mat[3]; g.lineWidth = 0.8; g.beginPath(); g.arc(0, 0, 33.5, 0, 7); g.stroke();
+  postPair(g);
+}
+function vessel(g, outer, inner, mat) { // filled outline of a U-shaped container (outer path then inner path reversed)
+  g.beginPath(); g.moveTo(outer[0], outer[1]); for (let k = 2; k < outer.length; k += 2) g.lineTo(outer[k], outer[k + 1]);
+  for (let k = inner.length - 2; k >= 0; k -= 2) g.lineTo(inner[k], inner[k + 1]); g.closePath();
+  g.fillStyle = lin(g, -40, 0, 40, 0, [mat[2], mat[0], mat[1], mat[2], mat[3]]); g.fill(); strokeIn(g, mat[3], 1.2);
+}
+function puff(g, blobs, top, bot, edge) {
+  g.fillStyle = lin(g, 0, -26, 0, 26, [top, bot]); g.beginPath();
+  for (const [x, y, r] of blobs) { g.moveTo(x + r, y); g.arc(x, y, r, 0, Math.PI * 2); } g.fill();
+  if (edge) { g.fillStyle = edge; g.beginPath(); for (const [x, y, r] of blobs) { g.moveTo(x + r * 0.6, y - r * 0.35); g.arc(x - r * 0.15, y - r * 0.35, r * 0.6, 0, Math.PI * 2); } g.fill(); }
+}
+const CLOUD = [[-24, 8, 15], [-9, -6, 19], [11, -4, 18], [26, 8, 13], [2, 12, 17], [-14, 14, 12], [17, 14, 12]];
+const A = {};
+
+A.rock = (g) => {
+  g.fillStyle = ball(g, 0, 0, 22, ['#8d9894', '#5b6662', '#353d3b', '#1d2322']);
+  poly(g, [-19, -4, -11, -16, 4, -18, 17, -10, 20, 4, 12, 16, -4, 19, -16, 12]); g.fill(); strokeIn(g, '#171c1b', 1.4);
+  g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(-6, -8); g.lineTo(2, 0); g.lineTo(0, 9); g.stroke();
+  g.fillStyle = 'rgba(120,170,90,0.45)'; g.beginPath(); g.ellipse(-6, -14, 9, 3.5, -0.3, 0, 7); g.fill();
+};
+A.peg = (g, m) => {
+  g.fillStyle = ball(g, 0, 0, 17, MAT.copper); g.beginPath(); g.arc(0, 0, 17, 0, 7); g.fill(); strokeIn(g, MAT.copper[3], 1.2);
+  g.fillStyle = ball(g, 0, 0, 8, MAT.brass); g.beginPath(); g.arc(0, 0, 8, 0, 7); g.fill();
+  if (hot(m) > 0.1) glow(g, '#ffd27a', 14, () => { g.fillStyle = `rgba(255,220,150,${hot(m) * 0.5})`; g.beginPath(); g.arc(0, 0, 17, 0, 7); g.fill(); });
+};
+A.plank = (g, m) => { woodPlank(g, -39, 39, 3.5, m); rivet(g, -33, 0); rivet(g, 33, 0); g.fillStyle = ball(g, 0, 0, 3.5, MAT.iron); g.beginPath(); g.arc(0, 0, 3.5, 0, 7); g.fill(); };
+A.wedge = (g, m) => {
+  poly(g, [-40, 26, 0, -20, 40, 26]);
+  g.fillStyle = lin(g, -20, -10, 20, 26, [MAT.iron[0], MAT.iron[1], MAT.iron[2]]); g.fill(); strokeIn(g, MAT.iron[3], 1.4);
+  g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(-37, 24); g.lineTo(0, -17); g.stroke();
+  rivet(g, -22, 18); rivet(g, 22, 18); rivet(g, 0, 4);
+  if (hot(m) > 0.3) { g.strokeStyle = `rgba(200,240,255,${hot(m) * 0.6})`; g.lineWidth = 2; g.beginPath(); g.moveTo(-37, 24); g.lineTo(0, -17); g.lineTo(37, 24); g.stroke(); }
+};
+A.umbrella = (g, m) => {
+  rod(g, 0, 4, 0, 31, 3, MAT.brass); g.strokeStyle = MAT.wood[1]; g.lineWidth = 3.4; g.lineCap = 'round'; g.beginPath(); g.arc(-5, 31, 5, 0, Math.PI); g.stroke();
+  // canopy: dome clipped into alternating panels between curved ribs
+  const dome = () => { g.beginPath(); g.ellipse(0, 8, 39, 30, 0, Math.PI, Math.PI * 2); for (let k = 0; k <= 6; k++) { const x = 39 - k * 13; g.quadraticCurveTo(x + 6.5, 4, x - 6.5 + (k === 6 ? 6.5 : 0), 8); } g.closePath(); };
+  g.save(); dome(); g.clip();
+  g.fillStyle = lin(g, 0, -22, 0, 10, ['#3a9c92', '#1d5c55']); g.fillRect(-40, -24, 80, 36);
+  const ribs = [-39, -26, -13, 0, 13, 26, 39];
+  for (let k = 0; k < 6; k += 2) { g.fillStyle = lin(g, 0, -22, 0, 10, ['#f6ead0', '#c9b88f']); g.beginPath(); g.moveTo(0, -22); g.quadraticCurveTo(ribs[k] * 0.55, -14, ribs[k], 8); g.lineTo(ribs[k + 1], 8); g.quadraticCurveTo(ribs[k + 1] * 0.55, -14, 0, -22); g.fill(); }
+  g.strokeStyle = 'rgba(14,45,42,0.6)'; g.lineWidth = 1; for (const x of ribs) { g.beginPath(); g.moveTo(0, -22); g.quadraticCurveTo(x * 0.55, -14, x, 8); g.stroke(); }
+  g.restore();
+  dome(); strokeIn(g, '#0e2d2a', 1.3);
+  g.strokeStyle = 'rgba(255,255,255,0.28)'; g.lineWidth = 2; g.beginPath(); g.ellipse(0, 8, 34, 25, 0, Math.PI * 1.15, Math.PI * 1.45); g.stroke();
+  g.fillStyle = ball(g, 0, -23, 3, MAT.brass); g.beginPath(); g.arc(0, -23, 3, 0, 7); g.fill();
+  if (hot(m) > 0.2) { g.fillStyle = `rgba(255,255,255,${hot(m) * 0.18})`; dome(); g.fill(); }
+};
+A.tramp = (g, m) => {
+  const d = hot(m) * 6;
+  rod(g, -34, 6, -29, 27, 3.5, MAT.iron); rod(g, 34, 6, 29, 27, 3.5, MAT.iron);
+  g.strokeStyle = '#1f6d59'; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.moveTo(-37, 4); g.quadraticCurveTo(0, 4 + d, 37, 4); g.stroke();
+  g.strokeStyle = '#7fe0bf'; g.lineWidth = 2; g.beginPath(); g.moveTo(-34, 2.5); g.quadraticCurveTo(0, 2.5 + d, 34, 2.5); g.stroke();
+  for (const x of [-37, 37]) { g.fillStyle = ball(g, x, 4, 4.5, MAT.brass); g.beginPath(); g.arc(x, 4, 4.5, 0, 7); g.fill(); }
+  g.strokeStyle = 'rgba(200,200,200,0.5)'; g.lineWidth = 1; for (let k = -3; k <= 3; k++) { g.beginPath(); g.moveTo(k * 9, 6 + d * (1 - (k / 4) ** 2)); g.lineTo(k * 9, 12 + d * 0.5); g.stroke(); }
+};
+A.hoop = (g, m) => ringArt(g, m, MAT.brass, '#ffcf6a');
+A.midas = (g, m) => { ringArt(g, m, ['#fff4b8', '#ffd43b', '#b88a00', '#6b4f00'], '#ffd700'); const t = W.frame * 0.05; g.fillStyle = 'rgba(255,230,120,0.8)'; for (let k = 0; k < 4; k++) { const a = t + k * Math.PI / 2; g.beginPath(); g.arc(Math.cos(a) * 31, Math.sin(a) * 31, 1.6, 0, 7); g.fill(); } };
+A.turbo = (g, m) => { ringArt(g, m, MAT.copper, '#ff8a3c'); g.fillStyle = 'rgba(255,170,110,0.85)'; for (let k = 0; k < 3; k++) { const x = -9 + k * 8; poly(g, [x, -7, x + 6, 0, x, 7, x + 2.5, 0]); g.fill(); } };
+
+function potArt(g, m, mat, kettle) {
+  const t = W.frame * 0.25;
+  for (let k = -3; k <= 3; k++) { const h = 8 + Math.sin(t + k * 1.9) * 3 + hot(m) * 3; g.fillStyle = k % 2 ? 'rgba(255,140,40,0.9)' : 'rgba(255,214,90,0.95)'; g.beginPath(); g.moveTo(k * 8 - 4.5, 40); g.quadraticCurveTo(k * 8, 40 - h * 2, k * 8 + 4.5, 40); g.fill(); }
+  glow(g, 'rgba(255,140,40,0.7)', 14, () => { g.fillStyle = 'rgba(255,120,30,0.15)'; g.fillRect(-28, 34, 56, 4); });
+  vessel(g, [-41, -28, -35, 35, 35, 35, 41, -28], [-33, -28, -27, 26, 27, 26, 33, -28], mat);
+  g.fillStyle = 'rgba(0,0,0,0.35)'; poly(g, [-33, -28, -27, 26, 27, 26, 33, -28]); g.fill(); // dark interior
+  rod(g, -43, -28, -31, -28, 5, MAT.iron); rod(g, 31, -28, 43, -28, 5, MAT.iron);
+  for (const y of [-6, 14]) { rivet(g, -36.5 + (y + 28) * 0.1, y, 1.8); rivet(g, 36.5 - (y + 28) * 0.1, y, 1.8); }
+  if (kettle) { g.fillStyle = lin(g, 34, -10, 46, 0, [mat[0], mat[2]]); poly(g, [36, 4, 47, -14, 50, -12, 39, 12]); g.fill(); strokeIn(g, mat[3]); }
+}
+A.pot = (g, m) => potArt(g, m, MAT.iron, false);
+A.kettle = (g, m) => potArt(g, m, MAT.copper, true);
+
+function cloudArt(g, m, hail) {
+  const c = (m.st.charge || 0) + (m.st.charge2 || 0), d = Math.min(1, c / 40), t = W.frame * 0.02;
+  g.save(); g.translate(Math.sin(t) * 1.5, 0);
+  const top = hail ? `rgb(${205 - d * 60},${228 - d * 50},${245 - d * 30})` : `rgb(${236 - d * 110},${240 - d * 104},${246 - d * 80})`;
+  const bot = hail ? `rgb(${120 - d * 30},${150 - d * 30},${185 - d * 20})` : `rgb(${150 - d * 70},${160 - d * 70},${178 - d * 60})`;
+  puff(g, CLOUD, top, bot, `rgba(255,255,255,${0.35 - d * 0.2})`);
+  if (d > 0.05) { g.strokeStyle = hail ? 'rgba(220,245,255,0.7)' : 'rgba(150,200,255,0.55)'; g.lineWidth = 1.2; for (let k = 0; k < 5; k++) { const x = -22 + k * 11, o = (W.frame * 3 + k * 13) % 18; g.beginPath(); g.moveTo(x, 26 + o); g.lineTo(x - 2, 31 + o); g.stroke(); } }
+  g.restore();
+}
+A.cloud = (g, m) => cloudArt(g, m, false);
+A.hail = (g, m) => { cloudArt(g, m, true); g.fillStyle = '#eaf9ff'; for (const [x, y] of [[-14, 0], [2, -6], [16, 2]]) { g.save(); g.translate(x, y); g.rotate(0.8); g.fillRect(-2.5, -2.5, 5, 5); g.restore(); } };
+
+A.fan = (g, m) => {
+  g.fillStyle = lin(g, -30, 0, 115, 0, ['rgba(200,230,255,0.10)', 'rgba(200,230,255,0.035)', 'rgba(200,230,255,0)']); g.beginPath(); g.moveTo(-30, -22); g.lineTo(115, -32); g.lineTo(115, 32); g.lineTo(-30, 22); g.fill();
+  g.strokeStyle = 'rgba(210,235,255,0.28)'; g.lineWidth = 1.4;
+  for (let k = 0; k < 5; k++) { const o = (W.frame * 2.2 + k * 26) % 130; g.globalAlpha = 1 - o / 130; g.beginPath(); g.moveTo(-20 + o, -20 + k * 10); g.quadraticCurveTo(-12 + o, -22 + k * 10, -2 + o, -20 + k * 10); g.stroke(); } g.globalAlpha = 1;
+  rr(g, -40, -30, 12, 60, 4); g.fillStyle = lin(g, -40, 0, -28, 0, [MAT.verd[1], MAT.verd[2], MAT.verd[3]]); g.fill(); strokeIn(g, MAT.verd[3]);
+  g.save(); g.translate(-28, 0); g.scale(0.4, 1); g.rotate(W.frame * 0.45);
+  for (let k = 0; k < 4; k++) { g.rotate(Math.PI / 2); g.fillStyle = lin(g, 0, -24, 0, 0, [MAT.brass[0], MAT.brass[2]]); g.beginPath(); g.ellipse(0, -12, 6.5, 12, 0, 0, 7); g.fill(); }
+  g.restore(); g.strokeStyle = MAT.iron[1]; g.lineWidth = 1.2; g.beginPath(); g.ellipse(-28, 0, 10, 27, 0, 0, 7); g.stroke();
+  g.fillStyle = ball(g, -28, 0, 3.5, MAT.brass); g.beginPath(); g.arc(-28, 0, 3.5, 0, 7); g.fill();
+};
+A.geyser = (g, m) => {
+  const s = m.st, p = Math.min(1, (s.t || 0) / 360), er = s.erupt > 0;
+  vessel(g, [-42, -16, -31, 35, 31, 35, 42, -16], [-34, -16, -24, 27, 24, 27, 34, -16], ['#a98a6a', '#6d5440', '#46352a', '#241a13']);
+  g.fillStyle = 'rgba(0,0,0,0.35)'; poly(g, [-34, -16, -24, 27, 24, 27, 34, -16]); g.fill();
+  g.fillStyle = 'rgba(210,180,120,0.35)'; for (const [x, y] of [[-32, 8], [30, 2], [-20, 30], [14, 31]]) { g.beginPath(); g.arc(x, y, 2.4, 0, 7); g.fill(); }
+  // pressure gauge
+  g.fillStyle = '#efe6cf'; g.beginPath(); g.arc(0, 33, 6, 0, 7); g.fill(); strokeIn(g, MAT.brass[2], 1.6);
+  g.strokeStyle = er ? '#ff5a2a' : '#222'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(0, 33); const a = Math.PI * (0.8 + p * 1.4); g.lineTo(Math.cos(a) * 5, 33 + Math.sin(a) * 5); g.stroke();
+  for (let k = 0; k < 5; k++) { g.fillStyle = k < (s.n || 0) ? '#ff7a3d' : 'rgba(255,255,255,0.18)'; g.beginPath(); g.arc(-26 + k * 4, 40, 1.3, 0, 7); g.fill(); }
+};
+A.wheel = (g, m) => {
+  const a0 = m.st.ang || 0;
+  g.strokeStyle = MAT.wood[2]; g.lineWidth = 4; g.beginPath(); g.arc(0, 0, 37, 0, 7); g.stroke();
+  g.strokeStyle = MAT.wood[0]; g.lineWidth = 1; g.beginPath(); g.arc(0, 0, 38, Math.PI * 1.1, Math.PI * 1.6); g.stroke();
+  for (let k = 0; k < 6; k++) { const t = a0 + k * Math.PI / 3; g.save(); g.rotate(t); woodPlank(g, 7, 38, 2.5, { flash: 0 }); g.restore(); }
+  for (let k = 0; k < 6; k++) { const t = a0 + k * Math.PI / 3 + Math.PI / 6; rod(g, 0, 0, Math.cos(t) * 30, Math.sin(t) * 30, 1.8, MAT.iron); }
+  g.fillStyle = ball(g, 0, 0, 9, MAT.brass); g.beginPath(); g.arc(0, 0, 9, 0, 7); g.fill(); strokeIn(g, MAT.brass[3]);
+  g.fillStyle = MAT.iron[3]; g.beginPath(); g.arc(0, 0, 2.5, 0, 7); g.fill();
+};
+A.sponge = (g, m) => {
+  const f = (m.st.held || 0) / 60, sq = m.st.sq ? 0.86 : 1;
+  g.save(); g.scale(1, sq);
+  rr(g, -37, -35, 74, 70, 12); g.fillStyle = lin(g, 0, -35, 0, 35, [`rgb(${248 - f * 70},${222 - f * 70},${112 - f * 30})`, `rgb(${200 - f * 80},${165 - f * 70},${60})`]); g.fill(); strokeIn(g, '#7a5d18', 1.5);
+  g.fillStyle = `rgba(110,80,20,${0.35 + f * 0.2})`; for (const [x, y, r] of [[-20, -18, 5], [12, -12, 6], [-4, 10, 4], [20, 16, 4], [-22, 18, 3.5], [24, -24, 3], [2, -26, 3], [-12, -2, 2.5], [10, 26, 3]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+  if (f > 0) { g.fillStyle = `rgba(60,150,255,${f * 0.35})`; rr(g, -37, 35 - 70 * f, 74, 70 * f, 12); g.fill(); }
+  g.restore();
+  g.fillStyle = 'rgba(0,0,0,0.5)'; rr(g, -18, 38, 36, 6, 3); g.fill(); g.fillStyle = '#5fc3ff'; rr(g, -18, 38, 36 * f, 6, 3); g.fill();
+};
+A.bucket = (g, m) => {
+  rod(g, -30, -2, 30, -2, 3, MAT.iron); for (const x of [-30, 30]) rod(g, x, -2, x * 0.9, 36, 3, MAT.iron);
+  g.save(); g.rotate(m.st.ang || 0);
+  vessel(g, [-35, -30, -22, 30, 22, 30, 35, -30], [-28, -30, -16, 23, 16, 23, 28, -30], MAT.wood);
+  g.fillStyle = 'rgba(0,0,0,0.3)'; poly(g, [-28, -30, -16, 23, 16, 23, 28, -30]); g.fill();
+  for (const y of [-16, 14]) { const w = 31.5 - (y + 30) * 0.22; rod(g, -w - 1.5, y, -w + 4.5, y, 3, MAT.iron); rod(g, w - 4.5, y, w + 1.5, y, 3, MAT.iron); }
+  g.restore();
+  g.fillStyle = ball(g, 0, -2, 4, MAT.brass); g.beginPath(); g.arc(0, -2, 4, 0, 7); g.fill();
+};
+A.prism = (g, m) => {
+  const t = W.frame * 0.02;
+  for (let k = 0; k < 6; k++) { g.strokeStyle = `hsla(${k * 60 + t * 120},90%,65%,0.45)`; g.lineWidth = 2.5; g.beginPath(); g.arc(0, 0, 28 + k * 0.9, t + k, t + k + 1.1); g.stroke(); }
+  poly(g, [0, -16, 14, 10, -14, 10]); g.fillStyle = lin(g, -12, -14, 14, 12, ['rgba(240,255,255,0.95)', 'rgba(170,200,255,0.55)', 'rgba(255,200,240,0.6)']); g.fill(); strokeIn(g, '#fff', 1.2);
+  g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, -16); g.lineTo(2, 10); g.stroke();
+  for (let k = 0; k < 3; k++) { g.strokeStyle = `hsla(${k * 120 + 20},90%,65%,0.8)`; g.lineWidth = 1.5; g.beginPath(); g.moveTo(8, 0 + k * 2); g.lineTo(30, -6 + k * 6); g.stroke(); }
+};
+A.heater = (g, m) => {
+  const f = hot(m), t = W.frame * 0.1;
+  g.strokeStyle = 'rgba(255,150,80,0.35)'; g.lineWidth = 1.3;
+  for (let k = -3; k <= 3; k++) { g.beginPath(); g.moveTo(k * 11, -2); g.quadraticCurveTo(k * 11 + 5, -9 - Math.sin(t + k) * 3, k * 11, -16 - Math.cos(t + k) * 2); g.stroke(); }
+  rr(g, -40, 1, 80, 13, 4); g.fillStyle = lin(g, 0, 1, 0, 14, [MAT.iron[1], MAT.iron[3]]); g.fill();
+  glow(g, '#ff6a2a', 8 + f * 12, () => { rr(g, -38, 1.5, 76, 6, 3); g.fillStyle = lin(g, -38, 0, 38, 0, [`rgb(${200 + f * 55},${70 + f * 60},30)`, `rgb(${255},${120 + f * 80},${50 + f * 60})`, `rgb(${200 + f * 55},${70 + f * 60},30)`]); g.fill(); });
+  g.strokeStyle = 'rgba(80,20,0,0.5)'; g.lineWidth = 1; for (let k = -4; k <= 4; k++) { g.beginPath(); g.moveTo(k * 8, 2); g.lineTo(k * 8, 7); g.stroke(); }
+  rivet(g, -34, 11, 1.8); rivet(g, 34, 11, 1.8);
+};
+A.freezer = (g, m) => {
+  const f = hot(m);
+  rr(g, -38, -38, 76, 76, 10); g.fillStyle = 'rgba(170,225,255,0.10)'; g.fill();
+  g.strokeStyle = `rgba(200,240,255,${0.45 + f * 0.4})`; g.lineWidth = 2; g.setLineDash([6, 5]); g.stroke(); g.setLineDash([]);
+  for (const [x, y] of [[-38, -38], [38, -38], [-38, 38], [38, 38]]) { g.fillStyle = ball(g, x * 0.92, y * 0.92, 5, MAT.iron); g.beginPath(); g.arc(x * 0.92, y * 0.92, 5, 0, 7); g.fill(); }
+  g.save(); g.rotate(W.frame * 0.004);
+  g.strokeStyle = '#e4f7ff'; g.lineWidth = 2; g.lineCap = 'round';
+  for (let k = 0; k < 6; k++) { g.save(); g.rotate(k * Math.PI / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -14); g.moveTo(0, -8); g.lineTo(-4, -12); g.moveTo(0, -8); g.lineTo(4, -12); g.stroke(); g.restore(); }
+  g.restore();
+};
+A.recycler = (g, m) => {
+  vessel(g, [-40, -32, -14, 8, -14, 31, 14, 31, 14, 8, 40, -32], [-33, -32, -8, 3, -8, 31, 8, 31, 8, 3, 33, -32], MAT.verd);
+  g.fillStyle = '#0a1110'; rr(g, -9, 4, 18, 26, 3); g.fill();
+  const a = W.frame * 0.12; g.strokeStyle = '#8ff0cf'; g.lineWidth = 2;
+  g.beginPath(); g.arc(0, 17, 6, a, a + 4.2); g.stroke();
+  const ex = Math.cos(a + 4.2) * 6, ey = 17 + Math.sin(a + 4.2) * 6; g.fillStyle = '#8ff0cf'; g.beginPath(); g.arc(ex, ey, 2, 0, 7); g.fill();
+  rivet(g, -24, -14); rivet(g, 24, -14);
+};
+A.sprinkler = (g, m) => {
+  vessel(g, [-39, -38, -11, 3, 11, 3, 39, -38], [-34, -38, -8, -2, 8, -2, 34, -38], MAT.copper);
+  rod(g, 0, 0, 0, 12, 5, MAT.brass);
+  g.fillStyle = ball(g, 0, 14, 7.5, MAT.verd); g.beginPath(); g.arc(0, 14, 7.5, 0, 7); g.fill();
+  const a = m.st.a == null ? Math.PI / 2 : m.st.a; rod(g, 0, 14, Math.cos(a) * 15, 14 + Math.sin(a) * 15, 3.5, MAT.brass);
+  if ((m.st.tank || 0) > 0) { g.fillStyle = 'rgba(80,170,255,0.5)'; g.beginPath(); g.moveTo(-8, -3); g.lineTo(8, -3); g.lineTo(Math.min(30, 8 + m.st.tank * 0.2), -3 - Math.min(30, m.st.tank * 0.25)); g.lineTo(-Math.min(30, 8 + m.st.tank * 0.2), -3 - Math.min(30, m.st.tank * 0.25)); g.fill(); }
+};
+A.bell = (g, m) => {
+  const sw = Math.sin(W.frame * 0.5) * Math.max(0, 1 - (W.frame - (m.st.last || -99)) / 40) * 0.3;
+  rod(g, -10, -28, 10, -28, 3, MAT.iron);
+  g.save(); g.translate(0, -26); g.rotate(sw); g.translate(0, 26);
+  g.fillStyle = ball(g, -4, -6, 30, MAT.brass); g.beginPath(); g.moveTo(-23, 15); g.bezierCurveTo(-20, 0, -18, -22, 0, -22); g.bezierCurveTo(18, -22, 20, 0, 23, 15); g.quadraticCurveTo(0, 20, -23, 15); g.fill(); strokeIn(g, MAT.brass[3], 1.3);
+  g.strokeStyle = 'rgba(255,255,240,0.6)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-12, -14); g.quadraticCurveTo(-16, 0, -17, 10); g.stroke();
+  g.fillStyle = ball(g, 0, 18, 4, MAT.iron); g.beginPath(); g.arc(0, 18, 4, 0, 7); g.fill();
+  g.restore();
+  if (m.st.n != null) for (let k = 0; k < 12; k++) { g.fillStyle = k < m.st.n ? '#ffcf6a' : 'rgba(255,255,255,0.14)'; g.beginPath(); g.arc(-22 + k * 4, 33, 1.2, 0, 7); g.fill(); }
+};
+A.amp = (g, m) => {
+  const p = 0.5 + Math.sin(W.frame * 0.08) * 0.5;
+  g.strokeStyle = `rgba(240,194,79,${0.18 + p * 0.12})`; g.lineWidth = 1.2; g.setLineDash([3, 5]); rr(g, -38, -38, 76, 76, 10); g.stroke(); g.setLineDash([]);
+  rr(g, -17, -17, 34, 34, 6); g.fillStyle = lin(g, 0, -17, 0, 17, [MAT.iron[1], MAT.iron[3]]); g.fill(); strokeIn(g, MAT.brass[2], 1.5);
+  glow(g, '#f0c24f', 6 + p * 10, () => { g.fillStyle = '#f7d77a'; g.font = '16px "Alfa Slab One", serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('×2', 0, 1); });
+  for (const [x, y] of [[-13, -13], [13, -13], [-13, 13], [13, 13]]) rivet(g, x, y, 1.6);
+};
+A.dup = (g, m) => {
+  const t = W.frame * 0.05;
+  g.fillStyle = 'rgba(120,255,180,0.10)'; g.strokeStyle = 'rgba(140,255,190,0.75)'; g.lineWidth = 2;
+  g.beginPath(); for (let k = 0; k <= 48; k++) { const a = k / 48 * Math.PI * 2, r = 34 + Math.sin(a * 5 + t) * 2; g[k ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill(); g.stroke();
+  const s = (Math.sin(t * 2) + 1) * 3;
+  g.fillStyle = 'rgba(140,255,190,0.4)'; g.beginPath(); g.arc(-4 - s, 0, 7, 0, 7); g.arc(4 + s, 0, 7, 0, 7); g.fill();
+  g.fillStyle = 'rgba(60,170,110,0.7)'; g.beginPath(); g.arc(-4 - s, 0, 2.5, 0, 7); g.arc(4 + s, 0, 2.5, 0, 7); g.fill();
+};
+A.splash = (g, m) => {
+  rr(g, -40, -5, 80, 10, 5); g.fillStyle = lin(g, 0, -5, 0, 5, ['#9ce7f2', '#2f9db5', '#14596a']); g.fill(); strokeIn(g, '#0d3c47', 1.2);
+  g.fillStyle = 'rgba(255,255,255,0.55)'; for (let k = -4; k <= 4; k++) { g.beginPath(); g.arc(k * 9, -1, 1.4, 0, 7); g.fill(); }
+  if (hot(m) > 0.3) { g.strokeStyle = `rgba(200,250,255,${hot(m) * 0.7})`; g.lineWidth = 1.5; for (let k = -2; k <= 2; k++) { g.beginPath(); g.moveTo(k * 14, -7); g.lineTo(k * 18, -14 - hot(m) * 6); g.stroke(); } }
+};
+A.vortex = (g, m) => {
+  const t = W.frame * 0.12;
+  for (let k = 0; k < 5; k++) { g.strokeStyle = `rgba(110,190,255,${0.12 + k * 0.11})`; g.lineWidth = 2.2; g.beginPath(); const r = 38 - k * 7; g.arc(0, 0, r, t * (1 + k * 0.25) + k, t * (1 + k * 0.25) + k + 3.6); g.stroke(); }
+  const eye = g.createRadialGradient(0, 0, 0, 0, 0, 11); eye.addColorStop(0, '#04080c'); eye.addColorStop(1, 'rgba(4,8,12,0)'); g.fillStyle = eye; g.beginPath(); g.arc(0, 0, 11, 0, 7); g.fill();
+};
+A.coin = (g, m) => {
+  const sx = Math.cos(W.frame * 0.04);
+  g.strokeStyle = 'rgba(255,215,0,0.16)'; g.lineWidth = 1.4; g.setLineDash([2, 4]); g.beginPath(); g.arc(0, 0, 28, 0, 7); g.stroke(); g.setLineDash([]);
+  g.save(); g.scale(Math.abs(sx) * 0.75 + 0.25, 1);
+  g.fillStyle = ball(g, 0, 0, 20, ['#fff6c0', '#f2c43a', '#a87c08', '#5e4404']); g.beginPath(); g.arc(0, 0, 20, 0, 7); g.fill();
+  g.strokeStyle = '#8a6608'; g.lineWidth = 1.5; g.beginPath(); g.arc(0, 0, 15, 0, 7); g.stroke();
+  g.fillStyle = '#7a5806'; for (let k = 0; k < 4; k++) { g.save(); g.rotate(k * Math.PI / 2 + Math.PI / 4); g.beginPath(); g.ellipse(0, -5.5, 3.6, 5, 0, 0, 7); g.fill(); g.restore(); }
+  g.restore();
+};
+A.turbine = (g, m) => {
+  g.fillStyle = 'rgba(255,255,255,0.03)'; g.beginPath(); g.arc(0, 0, 36, 0, 7); g.fill();
+  g.strokeStyle = lin(g, -36, -36, 36, 36, [MAT.brass[0], MAT.brass[2]]); g.lineWidth = 4; g.beginPath(); g.arc(0, 0, 36, 0, 7); g.stroke();
+  g.save(); g.rotate(m.st.a || 0);
+  for (let k = 0; k < 9; k++) { g.rotate(Math.PI * 2 / 9); g.fillStyle = lin(g, 0, 0, 30, 0, ['#d8e2e0', '#7f8b88']); g.beginPath(); g.moveTo(5, 0); g.quadraticCurveTo(18, -12, 31, -5); g.lineTo(31, 0); g.closePath(); g.fill(); }
+  g.restore();
+  g.fillStyle = ball(g, 0, 0, 7, MAT.brass); g.beginPath(); g.arc(0, 0, 7, 0, 7); g.fill();
+};
+A.condenser = (g, m) => {
+  const f = hot(m);
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  const path = () => { g.beginPath(); for (let k = 0; k < 5; k++) { const y = -28 + k * 14; g.moveTo(-31, y); g.lineTo(31, y); if (k < 4) g.arc(k % 2 ? -31 : 31, y + 7, 7, -Math.PI / 2, Math.PI / 2, k % 2 === 1); } };
+  path(); g.strokeStyle = MAT.copper[3]; g.lineWidth = 7; g.stroke();
+  path(); g.strokeStyle = f > 0.3 ? '#bfe8ff' : MAT.copper[1]; g.lineWidth = 4.5; g.stroke();
+  path(); g.strokeStyle = 'rgba(255,230,210,0.5)'; g.lineWidth = 1.2; g.stroke();
+  g.fillStyle = 'rgba(140,200,255,0.5)'; for (let k = 0; k < 4; k++) { const x = -24 + k * 16, y = -24 + ((W.frame * 0.6 + k * 17) % 56); g.beginPath(); g.ellipse(x, y, 1.6, 2.4, 0, 0, 7); g.fill(); }
+};
+A.rod = (g, m) => {
+  rod(g, 0, -28, 0, 36, 4, MAT.copper); rod(g, -11, 36, 11, 36, 5, MAT.iron);
+  g.fillStyle = ball(g, 0, -32, 5, MAT.brass); g.beginPath(); g.arc(0, -32, 5, 0, 7); g.fill();
+  for (const y of [-12, 10]) { g.strokeStyle = '#d9cfb0'; g.lineWidth = 3; g.beginPath(); g.moveTo(-4, y); g.lineTo(4, y); g.stroke(); }
+  if (hot(m) > 0.3) glow(g, '#fff36b', 12, () => { g.strokeStyle = '#fff6a0'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -38); g.lineTo(-7, -24); g.lineTo(3, -20); g.lineTo(-5, -6); g.stroke(); });
+};
+A.duck = (g, m, bare) => {
+  const b = hot(m) * 2.5;
+  g.save(); g.translate(0, b);
+  g.fillStyle = ball(g, 0, 8, 22, ['#fff2a0', '#ffd23c', '#d69a10', '#8a5c00']); g.beginPath(); g.ellipse(2, 9, 20, 12.5, 0, 0, 7); g.fill();
+  g.fillStyle = ball(g, -9, -7, 12, ['#fff2a0', '#ffd23c', '#d69a10', '#8a5c00']); g.beginPath(); g.arc(-9, -7, 11, 0, 7); g.fill();
+  g.fillStyle = '#ff8a1c'; g.beginPath(); g.moveTo(-19, -7); g.quadraticCurveTo(-28, -5, -19, -1); g.fill();
+  g.fillStyle = '#1b1b1b'; g.beginPath(); g.arc(-12, -10, 1.9, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(-12.6, -10.6, 0.6, 0, 7); g.fill();
+  g.fillStyle = 'rgba(190,120,0,0.45)'; g.beginPath(); g.ellipse(7, 6, 9, 5, -0.5, 0, 7); g.fill();
+  g.restore();
+  if (bare) return;
+  const left = 25 - ((m.st.h || 0) % 25);
+  g.fillStyle = 'rgba(0,0,0,0.45)'; rr(g, 12, -26, 20, 13, 6); g.fill(); g.fillStyle = '#ffe28a'; g.font = '10px "Alfa Slab One", serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(left, 22, -19);
+};
+A.spring = (g, m) => {
+  g.fillStyle = ball(g, 0, 26, 36, ['#8a9a7a', '#5a6a4e', '#38432f', '#1e2519']); g.beginPath(); g.ellipse(0, 29, 36, 9, 0, 0, 7); g.fill();
+  g.fillStyle = '#0d1a20'; g.beginPath(); g.ellipse(0, 25, 9, 3.4, 0, 0, 7); g.fill();
+  g.fillStyle = 'rgba(90,180,255,0.65)'; const t = W.frame * 0.15; for (let k = 0; k < 4; k++) { const y = 22 - ((t * 8 + k * 6) % 22); g.beginPath(); g.arc(Math.sin(t + k) * 3, y, 2.2 - (22 - y) / 18, 0, 7); g.fill(); }
+  g.fillStyle = 'rgba(120,180,90,0.6)'; for (const [x, y] of [[-26, 27], [22, 30], [-14, 33]]) { g.beginPath(); g.ellipse(x, y, 6, 2.5, 0, 0, 7); g.fill(); }
+};
+A.sieve = (g, m) => {
+  rod(g, -40, 0, 40, 0, 2.5, MAT.iron);
+  for (const x of [-34, -17, 0, 17, 34]) { g.fillStyle = ball(g, x, 0, 5.5, hot(m) > 0.3 ? MAT.brass : MAT.iron); g.beginPath(); g.arc(x, 0, 5.5, 0, 7); g.fill(); }
+};
+A.elbow = (g, m) => {
+  const outer = [-37, -38, -15, -16, -15, 12, 38, 22], inner = [37, -38, 15, -16, 38, -2];
+  g.fillStyle = 'rgba(70,140,120,0.16)'; poly(g, [-37, -38, -15, -16, -15, 12, 38, 22, 38, -2, 15, -16, 37, -38]); g.fill();
+  for (const pts of [outer, inner]) for (const [w, col] of [[8, MAT.verd[3]], [5.5, MAT.verd[1]], [1.6, MAT.verd[0]]]) { g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(pts[0], pts[1]); for (let k = 2; k < pts.length; k += 2) g.lineTo(pts[k], pts[k + 1]); g.stroke(); }
+  rivet(g, -15, -2, 2); rivet(g, 12, 16, 2);
+};
+A.moss = (g, m) => {
+  A.rock(g); const L = m.st.lvl || 1;
+  g.fillStyle = '#4f9e3c'; g.beginPath(); g.ellipse(-2, -12, Math.min(22, 12 + L * 1.5), 6 + Math.min(4, L * 0.5), 0, 0, 7); g.fill();
+  g.fillStyle = '#7fcf5a'; for (let k = 0; k < Math.min(8, 2 + L); k++) { g.beginPath(); g.arc(-14 + k * 4, -15 + (k % 2) * 2, 2, 0, 7); g.fill(); }
+  g.fillStyle = 'rgba(0,0,0,0.5)'; rr(g, -9, 2, 18, 13, 6); g.fill(); g.fillStyle = '#b8f0a0'; g.font = '10px "Alfa Slab One", serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('+' + L, 0, 9);
+};
+A.barrel = (g, m) => {
+  vessel(g, [-38, -33, -35, 36, 35, 36, 38, -33], [-31, -33, -28, 29, 28, 29, 31, -33], MAT.wood);
+  g.fillStyle = 'rgba(0,0,0,0.3)'; poly(g, [-31, -33, -28, 29, 28, 29, 31, -33]); g.fill();
+  g.strokeStyle = 'rgba(40,20,5,0.55)'; g.lineWidth = 1; for (const x of [-34.5, 34.5]) { g.beginPath(); g.moveTo(x, -33); g.lineTo(x * 0.97, 34); g.stroke(); }
+  rod(g, -32, 33, 32, 33, 3.5, MAT.wood);
+  for (const y of [-14, 16]) { const w = 37.6 - (y + 33) * 0.045; rod(g, -w, y, -w + 7, y, 3.5, MAT.iron); rod(g, w - 7, y, w, y, 3.5, MAT.iron); }
+  const n = m.st.prev || 0; if (n) { g.fillStyle = 'rgba(0,0,0,0.5)'; rr(g, -14, 37, 28, 11, 5); g.fill(); g.fillStyle = '#ffd6a0'; g.font = '9px "Alfa Slab One", serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n, 0, 43); }
+};
+A.piston = (g, m) => {
+  const x = -26 + (m.st.p || 0);
+  rr(g, -40, -12, 10, 24, 3); g.fillStyle = lin(g, 0, -12, 0, 12, [MAT.iron[0], MAT.iron[2]]); g.fill();
+  rod(g, -32, 0, x, 0, 6, ['#e6ecea', '#a7b1ae', '#6a7471', '#3a413f']);
+  rr(g, x - 4.5, -29, 9, 58, 3); g.fillStyle = lin(g, x - 5, 0, x + 5, 0, MAT.enamelRed); g.fill(); strokeIn(g, MAT.enamelRed[3]);
+  rivet(g, x, -22, 1.6); rivet(g, x, 22, 1.6);
+};
+A.siphon = (g, m) => {
+  vessel(g, [-41, -33, -17, 21, 17, 21, 41, -33], [-34, -33, -12, 15, 12, 15, 34, -33], MAT.iron);
+  g.fillStyle = '#05080a'; g.beginPath(); g.ellipse(0, 12, 12, 7, 0, 0, 7); g.fill();
+  const t = W.frame * 0.15; g.strokeStyle = 'rgba(255,122,61,0.7)'; g.lineWidth = 1.6; for (let k = 0; k < 2; k++) { g.beginPath(); g.ellipse(0, 12, 9 - k * 4, 5 - k * 2, 0, t + k * 2, t + k * 2 + 4); g.stroke(); }
+};
+for (const k in A) if (DEFS[k]) DEFS[k].draw = A[k];
+
+// ---------- instant-card icons
+const INSTANT_ART = {
+  i_faucet(g) { rod(g, -26, -14, 10, -14, 10, MAT.brass); rod(g, 10, -14, 10, 4, 10, MAT.brass); g.fillStyle = MAT.enamelRed[1]; g.beginPath(); g.arc(-8, -24, 9, 0, 7); g.fill(); g.fillStyle = '#5cc8ff'; for (let k = -1; k <= 1; k++) { g.beginPath(); g.ellipse(10 + k * 5, 18 + Math.abs(k) * 4, 3, 5, 0, 0, 7); g.fill(); } },
+  i_funnel(g) { g.fillStyle = lin(g, -26, 0, 26, 0, [MAT.copper[2], MAT.copper[0], MAT.copper[2]]); poly(g, [-28, -22, 28, -22, 7, 6, 7, 26, -7, 26, -7, 6]); g.fill(); strokeIn(g, MAT.copper[3], 1.5); g.fillStyle = '#ffe28a'; g.font = '16px "Alfa Slab One", serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('+2', 0, -10); },
+  i_pour(g) { g.fillStyle = ball(g, 0, 6, 22, ['#b8ecff', '#4cc3ff', '#1a6fb0', '#0b3a5e']); g.beginPath(); g.moveTo(0, -26); g.bezierCurveTo(10, -10, 20, 0, 20, 10); g.arc(0, 10, 20, 0, Math.PI); g.bezierCurveTo(-20, 0, -10, -10, 0, -26); g.fill(); g.fillStyle = '#fff'; g.font = '18px "Alfa Slab One", serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('+1', 0, 12); },
+  i_reroll(g) { rr(g, -18, -18, 36, 40, 8); g.fillStyle = 'rgba(200,240,255,0.25)'; g.fill(); strokeIn(g, '#cfe8f0', 2); rod(g, -14, -20, 14, -20, 6, MAT.brass); g.fillStyle = ball(g, 0, 8, 7, MAT.brass); for (const [x, y] of [[-6, 10], [6, 6], [0, 14]]) { g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); } },
+  i_allfunnel(g) { g.fillStyle = lin(g, -20, -20, 20, 20, [MAT.brass[0], MAT.brass[1], MAT.brass[2]]); g.beginPath(); g.moveTo(-18, -22); g.lineTo(18, -22); g.quadraticCurveTo(18, 6, 0, 8); g.quadraticCurveTo(-18, 6, -18, -22); g.fill(); rr(g, -4, 8, 8, 10, 2); g.fill(); rr(g, -14, 18, 28, 7, 3); g.fill(); g.strokeStyle = MAT.brass[3]; g.lineWidth = 1.4; g.stroke(); },
+};
+
+// ---------- container fronts: drawn after the water so it sits inside the vessel, not over its walls
+const FRONT = {
+  pot(g) { vessel(g, [-41, -28, -35, 35, 35, 35, 41, -28], [-33, -28, -27, 26, 27, 26, 33, -28], MAT.iron); rod(g, -43, -28, -31, -28, 5, MAT.iron); rod(g, 31, -28, 43, -28, 5, MAT.iron); for (const y of [-6, 14]) { rivet(g, -36.5 + (y + 28) * 0.1, y, 1.8); rivet(g, 36.5 - (y + 28) * 0.1, y, 1.8); } },
+  kettle(g) { vessel(g, [-41, -28, -35, 35, 35, 35, 41, -28], [-33, -28, -27, 26, 27, 26, 33, -28], MAT.copper); rod(g, -43, -28, -31, -28, 5, MAT.iron); rod(g, 31, -28, 43, -28, 5, MAT.iron); g.fillStyle = lin(g, 34, -10, 46, 0, [MAT.copper[0], MAT.copper[2]]); poly(g, [36, 4, 47, -14, 50, -12, 39, 12]); g.fill(); },
+  geyser(g) { vessel(g, [-42, -16, -31, 35, 31, 35, 42, -16], [-34, -16, -24, 27, 24, 27, 34, -16], ['#a98a6a', '#6d5440', '#46352a', '#241a13']); },
+  barrel(g) { vessel(g, [-38, -33, -35, 36, 35, 36, 38, -33], [-31, -33, -28, 29, 28, 29, 31, -33], MAT.wood); for (const y of [-14, 16]) { const w = 37.6 - (y + 33) * 0.045; rod(g, -w, y, -w + 7, y, 3.5, MAT.iron); rod(g, w - 7, y, w, y, 3.5, MAT.iron); } },
+  bucket(g, m) { g.save(); g.rotate(m.st.ang || 0); vessel(g, [-35, -30, -22, 30, 22, 30, 35, -30], [-28, -30, -16, 23, 16, 23, 28, -30], MAT.wood); for (const y of [-16, 14]) { const w = 31.5 - (y + 30) * 0.22; rod(g, -w - 1.5, y, -w + 4.5, y, 3, MAT.iron); rod(g, w - 4.5, y, w + 1.5, y, 3, MAT.iron); } g.restore(); },
+  recycler(g) { vessel(g, [-40, -32, -14, 8, -14, 31, 14, 31, 14, 8, 40, -32], [-33, -32, -8, 3, -8, 31, 8, 31, 8, 3, 33, -32], MAT.verd); },
+  sprinkler(g) { vessel(g, [-39, -38, -11, 3, 11, 3, 39, -38], [-34, -38, -8, -2, 8, -2, 34, -38], MAT.copper); },
+  siphon(g) { vessel(g, [-41, -33, -17, 21, 17, 21, 41, -33], [-34, -33, -12, 15, 12, 15, 34, -33], MAT.iron); },
+  geyserX: null,
+};
+for (const k in FRONT) if (DEFS[k] && FRONT[k]) DEFS[k].front = FRONT[k];
+
+// ===================== GAME / UI =====================
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d');
+const RAR = { C: { n: 'Common', c: '#b8c4c0' }, U: { n: 'Uncommon', c: '#6fd0a8' }, R: { n: 'Rare', c: '#f0c24f' }, X: { n: 'Terrain', c: '#8a8f8c' } };
+const MAX_ROUND = 12;
+const Gm = { round: 1, roundScore: 0, poursLeft: 3, poursPerRound: 3, rerolls: 1, state: 'draft', holding: null, holdRot: 0, sel: null, hover: null, drag: null, speed: 1, pourT: 0, idleT: 0, endless: false, lastPour: null, banner: null, offers: [], best: 0 };
+const target = r => Math.round(1500 * Math.pow(1.5, r - 1) * (r > MAX_ROUND ? Math.pow(1.25, r - MAX_ROUND) : 1) / 50) * 50;
+
+// ---------- canvas sizing
+let scale = 1;
+function resize() {
+  const wrap = $('board'); const availH = wrap.clientHeight, availW = wrap.clientWidth;
+  const s = Math.min(availH / WH, availW / WW);
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.style.width = (WW * s) + 'px'; cv.style.height = (WH * s) + 'px';
+  cv.width = Math.round(WW * s * dpr); cv.height = Math.round(WH * s * dpr); scale = s * dpr;
+}
+window.addEventListener('resize', resize);
+
+// ---------- audio
+let AC = null, master = null, noiseBuf = null, flowGain = null;
+function initAudio() {
+  if (AC) return; try {
+    AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = 0.5; master.connect(AC.destination);
+    noiseBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = AC.createBufferSource(); src.buffer = noiseBuf; src.loop = true; const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 0.6; flowGain = AC.createGain(); flowGain.gain.value = 0; src.connect(bp); bp.connect(flowGain); flowGain.connect(master); src.start();
+  } catch (e) { AC = null; }
+}
+let muted = false; const lastS = {};
+function tone(f, dur, type, vol, f2) { const o = AC.createOscillator(), g = AC.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f, AC.currentTime); if (f2) o.frequency.exponentialRampToValueAtTime(f2, AC.currentTime + dur); g.gain.setValueAtTime(vol, AC.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + dur); o.connect(g); g.connect(master); o.start(); o.stop(AC.currentTime + dur + 0.02); }
+function noise(dur, freq, vol, type) { const s = AC.createBufferSource(); s.buffer = noiseBuf; const f = AC.createBiquadFilter(); f.type = type || 'bandpass'; f.frequency.value = freq; const g = AC.createGain(); g.gain.setValueAtTime(vol, AC.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + dur); s.connect(f); f.connect(g); g.connect(master); s.start(); s.stop(AC.currentTime + dur); }
+W.sfx = function (n) {
+  if (!AC || muted) return; const now = performance.now(); if (lastS[n] && now - lastS[n] < ({ pts: 70, mult: 90 }[n] || 60)) return; lastS[n] = now;
+  switch (n) {
+    case 'pts': tone(700 + Math.random() * 500, 0.05, 'sine', 0.04); break;
+    case 'mult': tone(520, 0.18, 'triangle', 0.07, 1040); break;
+    case 'bell': tone(1318, 1.2, 'sine', 0.12); tone(2637, 0.6, 'sine', 0.04); break;
+    case 'squeak': tone(900, 0.15, 'square', 0.04, 1500); break;
+    case 'zap': noise(0.12, 3000, 0.15, 'highpass'); break;
+    case 'coin': tone(988, 0.08, 'square', 0.04); setTimeout(() => tone(1319, 0.25, 'square', 0.04), 80); break;
+    case 'whoosh': noise(0.6, 600, 0.25); break;
+    case 'clunk': tone(140, 0.25, 'triangle', 0.25, 60); break;
+    case 'whistle': tone(1900, 0.4, 'sine', 0.05, 2100); break;
+    case 'squish': noise(0.3, 400, 0.3, 'lowpass'); break;
+    case 'splash': noise(0.15, 1500, 0.08); break;
+    case 'win': [523, 659, 784, 1047].forEach((f, k) => setTimeout(() => tone(f, 0.3, 'triangle', 0.1), k * 110)); break;
+    case 'lose': [392, 330, 262].forEach((f, k) => setTimeout(() => tone(f, 0.4, 'triangle', 0.1), k * 160)); break;
+    case 'place': tone(300, 0.08, 'triangle', 0.12, 200); break;
+  }
+};
+
+// ---------- HUD
+let lastPts = -1, lastMult = -1;
+function bump(id) { const el = $(id); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); setTimeout(() => el.classList.remove('bump'), 120); }
+function updHUD() {
+  const T = target(Gm.round), live = Gm.state === 'pouring' ? Math.floor(W.points * W.mult) : 0, banked = Gm.roundScore + live;
+  $('round').textContent = Gm.endless ? `${Gm.round} (endless)` : `${Gm.round} of ${MAX_ROUND}`;
+  $('target').textContent = fmt(T);
+  $('rscore').textContent = fmt(banked);
+  const p = banked / T; $('glassFill').style.height = Math.min(100, p / 1.25 * 100) + '%'; $('glass').classList.toggle('over', p >= 1);
+  $('glass').setAttribute('aria-label', `Round progress ${Math.round(p * 100)}% of target`);
+  let s = ''; for (let k = 0; k < Gm.poursPerRound; k++) s += `<span class="drop ${k < Gm.poursLeft ? '' : 'used'}"></span>`; if ($('pours').dataset.k !== s) { $('pours').innerHTML = s; $('pours').dataset.k = s; }
+  const pt = Math.round(W.points), mu = W.mult;
+  if (pt !== lastPts) { $('pts').textContent = fmt(pt); if (Gm.state === 'pouring' && pt > lastPts) bump('ptsBox'); lastPts = pt; }
+  if (mu !== lastMult) { $('mult').textContent = mu.toFixed(2); if (Gm.state === 'pouring' && mu > lastMult) bump('multBox'); lastMult = mu; }
+  $('pscore').innerHTML = Gm.state === 'pouring' ? `This pour <b>${fmt(live)}</b>` : Gm.lastPour ? `Last pour <b>${fmt(Gm.lastPour.sc)}</b>` : 'Points × mult = pour score';
+  $('rerolls').textContent = Gm.rerolls; $('drops').textContent = W.pourSize;
+  const b = $('pourBtn'); b.disabled = Gm.state !== 'build';
+  const lbl = Gm.state === 'pouring' ? ['Pouring', 'Fast-forward with F'] : Gm.state === 'place' ? ['Place your module', 'Click an empty slot'] : Gm.state === 'build' ? ['Pour', `${Gm.poursLeft} of ${Gm.poursPerRound} left this round`] : ['Pour', ''];
+  const html = `${lbl[0]}<small>${lbl[1]}</small>`; if (b.dataset.h !== html) { b.innerHTML = html; b.dataset.h = html; }
+  $('speedBtn').textContent = Gm.speed + '×';
+  updInfo();
+}
+function rarLine(d) { return `<div class="irar" style="color:${RAR[d.rar].c}">${RAR[d.rar].n}${d.rotSteps ? (d.mirror ? ', flips' : ', rotates') : ''}</div>`; }
+function updInfo() {
+  const m = Gm.sel || Gm.hover, el = $('info');
+  if (Gm.state === 'place' && Gm.holding) {
+    const d = Gm.holding, key = 'hold:' + d.key; if (el.dataset.key === key) return; el.dataset.key = key;
+    el.innerHTML = `<div class="iname">${d.name}</div>${rarLine(d)}<div class="idesc">${d.desc}</div><div class="ihint" style="margin-top:6px">Click an empty slot to place it.${d.rotSteps ? ' Press R, right-click or scroll to rotate first.' : ''}</div><div class="ibtns">${d.rotSteps ? '<button onclick="Gm.holdRot=(Gm.holdRot+1)%Gm.holding.rotSteps">Rotate</button>' : ''}<button onclick="discardHeld()">Discard for a reroll</button></div>`; return;
+  }
+  if (!m || !W.mods.includes(m)) { if (el.dataset.key === 'none') return; el.dataset.key = 'none'; el.innerHTML = '<div class="iname" style="color:var(--bone-dim)">Workshop</div><div class="ihint">Hover a module to inspect it. Drag modules and the faucet to rearrange; the dotted trail previews the flow.</div>'; return; }
+  const d = m.def, canEdit = Gm.state === 'build' && !d.fixed;
+  const key = m.id + ':' + Math.round(m.stat) + ':' + m.statM.toFixed(2) + ':' + canEdit + ':' + m.boost + ':' + (Gm.sel === m);
+  if (el.dataset.key === key) return; el.dataset.key = key;
+  el.innerHTML = `<div class="iname">${d.name}</div>${rarLine(d)}<div class="idesc">${d.desc}</div>` +
+    (m.boost > 1 ? `<div class="iboost">Amplified ×${m.boost}</div>` : '') +
+    (d.fixed ? '' : `<div class="istat">This pour <b class="blue">+${fmt(m.stat)}</b> points, <b class="red">+${m.statM.toFixed(2)}</b> mult</div>`) +
+    (canEdit ? `<div class="ibtns">${d.rotSteps ? '<button onclick="rotSel()">Rotate</button>' : ''}<button onclick="sellSel()">Sell for a reroll</button></div>` : '');
+}
+function updLedger() {
+  const rows = W.mods.filter(m => !m.def.fixed && (m.stat > 0 || m.statM > 0)).sort((a, b) => (b.stat * W.mult + b.statM * W.points) - (a.stat * W.mult + a.statM * W.points)).slice(0, 4);
+  let h = `<li><span class="n">Basins</span><b class="blue">+${fmt(W.funnelStat)}</b><b class="red">${W.funnelStatM ? '+' + W.funnelStatM.toFixed(2) : ''}</b></li>`;
+  for (const m of rows) h += `<li><span class="n">${m.def.name}</span><b class="blue">${m.stat ? '+' + fmt(m.stat) : ''}</b><b class="red">${m.statM ? '+' + m.statM.toFixed(2) : ''}</b></li>`;
+  $('ledger').innerHTML = h;
+}
+window.rotSel = () => { if (Gm.sel && Gm.state === 'build') { rotateModule(Gm.sel, 1); W.sfx('place'); } };
+window.sellSel = () => { const m = Gm.sel; if (!m || m.def.fixed || Gm.state !== 'build') return; removeModule(m); Gm.sel = null; Gm.rerolls++; W.sfx('clunk'); updHUD(); };
+window.discardHeld = () => { if (Gm.state !== 'place') return; Gm.holding = null; Gm.rerolls++; Gm.state = 'build'; updHUD(); };
+
+// ---------- draft
+function rollOffers() {
+  const pool = Object.values(DEFS).filter(d => d.rar !== 'X' && (Gm.round > 1 || !d.instant));
+  const wR = { C: 55, U: 32, R: 9 + Gm.round * 1.6 };
+  const out = [];
+  while (out.length < 3) {
+    let tot = 0; const ws = pool.map(d => { const w = out.includes(d) ? 0 : wR[d.rar] * (d.instant ? 0.35 : 1); tot += w; return w; });
+    let r = Math.random() * tot; let k = 0; while (r > ws[k]) { r -= ws[k]; k++; }
+    out.push(pool[Math.min(k, pool.length - 1)]);
+  }
+  Gm.offers = out;
+}
+function iconFor(d, size) {
+  const c = document.createElement('canvas'); const dpr = 2; c.width = c.height = size * dpr; c.style.width = c.style.height = size + 'px';
+  const g = c.getContext('2d'); g.scale(dpr * size / 84, dpr * size / 84); g.translate(42, 42);
+  g.shadowColor = 'rgba(0,0,0,0.55)'; g.shadowBlur = 8; g.shadowOffsetY = 5;
+  if (d.instant) { (INSTANT_ART[d.key] || (() => { }))(g); return c; }
+  const fake = { def: d, st: {}, flash: 0, rot: d.rotSteps && !d.mirror ? (d.defRot || 0) * Math.PI * 2 / d.rotSteps : 0, mir: 1, cx: 0, cy: 0, boost: 1 };
+  if (d.init) d.init(fake);
+  g.rotate(fake.rot); try { d.draw(g, fake); } catch (e) { }
+  return c;
+}
+function chipsFor(d) {
+  const c = [];
+  if (d.instant) c.push('Instant');
+  if (d.tags && d.tags.includes('steam')) c.push('Steam');
+  if (d.rotSteps) c.push(d.mirror ? 'Flips' : 'Rotates');
+  if (d.dyn) c.push('Moving parts');
+  return c.map(t => `<span class="chip">${t}</span>`).join('');
+}
+function showDraft() { Gm.state = 'draft'; Gm.sel = null; rollOffers(); renderDraft(); $('draft').classList.add('show'); updHUD(); setTimeout(() => { const f = document.querySelector('.card'); if (f) f.focus({ preventScroll: true }); }, 30); }
+function renderDraft() {
+  const box = $('cards'); box.innerHTML = '';
+  const first = Gm.round === 1 && W.mods.length <= 3;
+  $('draftTitle').textContent = first ? 'Choose your first module' : 'Choose a module';
+  $('draftSub').textContent = first ? 'It goes anywhere on the board. You can move it between pours.' : `Round ${Gm.round}: target ${fmt(target(Gm.round))}`;
+  Gm.offers.forEach((d, i) => {
+    const el = document.createElement('button'); el.className = 'card'; el.style.setProperty('--rc', RAR[d.rar].c);
+    el.innerHTML = `<div class="strip"></div><span class="key">${i + 1}</span><div class="tile"></div><div class="body"><div class="cname">${d.name}</div><div class="crar">${RAR[d.rar].n}</div><div class="cdesc">${d.desc}</div><div class="chips">${chipsFor(d)}</div></div>`;
+    el.querySelector('.tile').appendChild(iconFor(d, 104));
+    el.onclick = () => pick(d); box.appendChild(el);
+  });
+  $('rerollBtn').textContent = `Reroll (${Gm.rerolls} left)`; $('rerollBtn').disabled = Gm.rerolls <= 0;
+}
+$('rerollBtn').onclick = () => { if (Gm.rerolls > 0) { Gm.rerolls--; rollOffers(); renderDraft(); W.sfx('place'); } };
+$('skipBtn').onclick = () => { Gm.rerolls++; $('draft').classList.remove('show'); Gm.state = 'build'; updHUD(); };
+function pick(d) {
+  initAudio(); $('draft').classList.remove('show');
+  if (d.instant) { d.apply(Gm); W.sfx('win'); Gm.state = 'build'; W.popups.push({ x: WW / 2, y: 120, txt: d.name, col: '#b8f0a0', life: 1.6, kind: 'note' }); }
+  else if (W.mods.length >= COLS * ROWS) { Gm.state = 'build'; }
+  else { Gm.holding = d; Gm.holdRot = d.defRot || 0; Gm.ghostSt = {}; if (d.init) d.init({ st: Gm.ghostSt }); Gm.state = 'place'; }
+  updHUD();
+}
+
+// ---------- pour flow
+function startPour() {
+  if (Gm.state !== 'build') return; initAudio();
+  Gm.state = 'pouring'; Gm.sel = null; Gm.pourT = 0; Gm.idleT = 0; Gm.stallT = 0; Gm.lastSig = -1; W.funnelStatM = 0;
+  W.funnelLevel = [4, 4, 4, 4, 4]; pourStart(); lastPts = lastMult = -1; updHUD();
+}
+function busy() {
+  for (const m of W.mods) {
+    const s = m.st, k = m.def.key;
+    if (s.charge > 0 || s.charge2 > 0 || s.sq || s.tank > 0 || (k === 'bucket' && s.state)) return true;
+    if (k === 'geyser' && s.n < 5 && s.prev > 18) return true;         // will erupt again
+  }
+  for (let i = 0; i < P.n; i++) if (P.t[i] === STEAM) return true;     // steam still rising (it dissipates on its own)
+  for (const b of W.bodies) if (b.age < 60 * SUB * 30 && Math.abs(b.vx) + Math.abs(b.vy) > 0.25) return true; // a duck/marble still on its way
+  return false;
+}
+function checkPourEnd() {
+  Gm.pourT++;
+  if (W.emitting) return false;
+  // activity = anything scored, collected, or a module mid-cycle (cloud raining, bucket tipping...)
+  const sig = W.points + W.mult * 1e6 + (W.collected || 0) * 1e-3;
+  if (sig !== Gm.lastSig || busy()) { Gm.lastSig = sig; Gm.stallT = 0; } else Gm.stallT++;
+  let moving = 0; for (let i = 0; i < P.n; i++) { if (P.t[i] === STEAM) { moving++; continue; } if (Math.abs(P.vx[i]) + Math.abs(P.vy[i]) > 0.12) moving++; }
+  if (moving < 4 && !busy()) Gm.idleT++; else Gm.idleT = 0;
+  return P.n === 0 || Gm.idleT > 45 || Gm.stallT > 60 * 3;
+}
+function finishPour() {
+  pourEnd();
+  const sc = Math.floor(W.points * W.mult);
+  Gm.roundScore += sc; Gm.poursLeft--; Gm.best = Math.max(Gm.best, sc); Gm.pours = (Gm.pours || 0) + 1;
+  Gm.lastPour = { pts: W.points, mult: W.mult, sc };
+  updLedger();
+  P.n = 0;
+  const T = target(Gm.round), base = { pts: W.points, mult: W.mult, sc, t: 0 };
+  if (Gm.roundScore >= T) {
+    W.sfx('win');
+    const bonus = Gm.poursLeft;
+    Gm.banner = Object.assign(base, { title: `Round ${Gm.round} cleared`, sub: bonus ? `${bonus} unused pour${bonus > 1 ? 's' : ''} became reroll${bonus > 1 ? 's' : ''}` : 'On to the next round', col: '#7fe0bf', life: 190, next: () => {
+      Gm.rerolls += bonus; Gm.round++; Gm.roundScore = 0; Gm.poursLeft = Gm.poursPerRound;
+      if (Gm.round > MAX_ROUND && !Gm.endless) { showEnd(true); return; }
+      showDraft();
+    } });
+  } else if (Gm.poursLeft <= 0) {
+    W.sfx('lose');
+    Gm.banner = Object.assign(base, { title: 'The well ran dry', sub: `${fmt(Gm.roundScore)} of ${fmt(T)} needed`, col: '#ff8f66', life: 190, next: () => showEnd(false) });
+  } else {
+    Gm.banner = Object.assign(base, { title: `Pour ${Gm.poursPerRound - Gm.poursLeft} of ${Gm.poursPerRound}`, sub: `${fmt(Math.max(0, T - Gm.roundScore))} more to reach the target`, col: '#8fdcff', life: 160, next: () => { } });
+  }
+  Gm.state = 'result'; updHUD();
+}
+function loadBest() { try { return JSON.parse(localStorage.getItem('torrentaire.best') || 'null'); } catch (e) { return null; } }
+function saveBest(r) { try { const b = loadBest(); if (!b || r.round > b.round || (r.round === b.round && r.pour > b.pour)) localStorage.setItem('torrentaire.best', JSON.stringify(r)); } catch (e) { } }
+function showEnd(win) {
+  Gm.state = 'over';
+  const reached = win ? MAX_ROUND : Gm.round;
+  saveBest({ round: reached, pour: Gm.best });
+  $('endTitle').textContent = win ? 'The waterworks flows' : 'The well ran dry';
+  $('endSub').textContent = win ? `You cleared all ${MAX_ROUND} rounds. Keep going to see how far the flood can rise.` : `Your run ended in round ${Gm.round}.`;
+  $('summary').innerHTML = `<div><dt>Rounds cleared</dt><dd>${win ? MAX_ROUND : Gm.round - 1}</dd></div><div><dt>Best pour</dt><dd>${fmt(Gm.best)}</dd></div><div><dt>Pours made</dt><dd>${Gm.pours || 0}</dd></div><div><dt>Modules built</dt><dd>${W.mods.filter(m => !m.def.fixed).length}</dd></div>`;
+  const top = W.mods.filter(m => !m.def.fixed).sort((a, b) => ((b.total || 0) + (b.totalM || 0) * 400) - ((a.total || 0) + (a.totalM || 0) * 400)).slice(0, 3);
+  $('mvp').innerHTML = top.length ? top.map(m => `<li><span>${m.def.name}</span><span><b class="blue">${fmt(m.total || 0)}</b> pts, <b class="red">${(m.totalM || 0).toFixed(2)}</b> mult</span></li>`).join('') : '<li>No modules built this run.</li>';
+  $('contBtn').style.display = win ? '' : 'none';
+  $('end').classList.add('show');
+}
+$('contBtn').onclick = () => { Gm.endless = true; $('end').classList.remove('show'); showDraft(); };
+$('againBtn').onclick = () => { $('end').classList.remove('show'); newGame(); };
+$('pourBtn').onclick = startPour;
+$('speedBtn').onclick = () => { Gm.speed = Gm.speed >= 4 ? 1 : Gm.speed * 2; updHUD(); };
+$('muteBtn').onclick = () => { muted = !muted; $('muteBtn').textContent = muted ? 'Sound off' : 'Sound on'; if (flowGain) flowGain.gain.value = 0; };
+$('helpBtn').onclick = () => $('help').classList.add('show');
+$('titleHelp').onclick = () => $('help').classList.add('show');
+$('helpClose').onclick = () => { $('help').classList.remove('show'); initAudio(); };
+$('startBtn').onclick = () => { initAudio(); $('title').classList.remove('show'); newGame(); };
+
+function newGame() {
+  W.mods.length = 0; W.grid.fill(null); W.funnels = [1, 2, 3, 2, 1]; W.pourSize = 480; W.faucetX = 280; P.n = 0; W.popups = []; W.points = 0; W.mult = 1;
+  Object.assign(Gm, { round: 1, roundScore: 0, poursLeft: 3, poursPerRound: 3, rerolls: 1, holding: null, sel: null, endless: false, banner: null, best: 0, pours: 0, lastPour: null });
+  $('ledger').innerHTML = '<li class="empty">Pour to see which modules earned what.</li>';
+  const used = new Set(); let n = 0;
+  while (n < 3) { const c = 1 + Math.floor(Math.random() * 6), r = 1 + Math.floor(Math.random() * 6); if (used.has(c) || W.grid[r * COLS + c]) continue; used.add(c); placeModule(DEFS.rock, c, r); n++; }
+  rebuildLayout(); showDraft();
+}
+
+// ---------- input
+function toWorld(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * WW, y: (e.clientY - r.top) / r.height * WH }; }
+function modAt(p) { const c = boardCell(p.x, p.y); return c >= 0 ? W.grid[c] : null; }
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('pointerdown', e => {
+  initAudio(); const p = toWorld(e); Gm.ptr = p;
+  if (e.button === 2) { rotateAt(p); return; }
+  if (Gm.state === 'place') { tryPlace(p); return; }
+  if (Gm.state !== 'build' && Gm.state !== 'pouring' && Gm.state !== 'result') return;
+  if (Gm.state === 'build' && p.y < 110 && Math.abs(p.x - W.faucetX) < 34) { Gm.dragFaucet = true; cv.setPointerCapture(e.pointerId); return; }
+  const m = modAt(p);
+  if (m) { Gm.sel = m; if (Gm.state === 'build' && !m.def.fixed) { Gm.drag = { m, x0: p.x, y0: p.y, moved: false }; cv.setPointerCapture(e.pointerId); } }
+  else Gm.sel = null;
+  updInfo();
+});
+cv.addEventListener('pointermove', e => {
+  const p = toWorld(e); Gm.ptr = p;
+  if (Gm.dragFaucet) { W.faucetX = snapFaucet(p.x); return; }
+  if (Gm.drag && Math.hypot(p.x - Gm.drag.x0, p.y - Gm.drag.y0) > 6) Gm.drag.moved = true;
+  const h = modAt(p); if (h !== Gm.hover) { Gm.hover = h; updInfo(); }
+  cv.style.cursor = (Gm.state === 'build' && p.y < 110 && Math.abs(p.x - W.faucetX) < 34) ? 'ew-resize' : h && Gm.state === 'build' && !h.def.fixed ? 'grab' : 'default';
+});
+cv.addEventListener('pointerleave', () => { Gm.hover = null; if (!Gm.drag) Gm.ptr = null; });
+cv.addEventListener('pointerup', e => {
+  const p = toWorld(e);
+  if (Gm.dragFaucet) { Gm.dragFaucet = false; return; }
+  if (Gm.drag) {
+    const d = Gm.drag; Gm.drag = null;
+    if (d.moved) {
+      const cell = boardCell(p.x, p.y);
+      if (cell >= 0) {
+        const occ = W.grid[cell], c = cell % COLS, r = (cell / COLS) | 0;
+        if (!occ) { moveModule(d.m, c, r); W.sfx('place'); }
+        else if (occ !== d.m && !occ.def.fixed) { const oc = d.m.c, or = d.m.r; W.grid[cellIndex(oc, or)] = null; W.grid[cell] = null; setModPos(occ, oc, or); setModPos(d.m, c, r); W.grid[cellIndex(oc, or)] = occ; W.grid[cell] = d.m; rebuildLayout(); W.sfx('place'); }
+      }
+    }
+    updInfo();
+  }
+});
+cv.addEventListener('wheel', e => { const p = toWorld(e); if (Gm.state === 'place' || (Gm.state === 'build' && modAt(p))) { e.preventDefault(); rotateAt(p, e.deltaY > 0 ? 1 : -1); } }, { passive: false });
+function rotateAt(p, dir) {
+  if (Gm.state === 'place') { if (Gm.holding.rotSteps) Gm.holdRot = (Gm.holdRot + (dir || 1) + Gm.holding.rotSteps) % Gm.holding.rotSteps; return; }
+  if (Gm.state !== 'build') return; const m = modAt(p); if (m && !m.def.fixed && m.def.rotSteps) { rotateModule(m, dir || 1); Gm.sel = m; W.sfx('place'); updInfo(); }
+}
+function tryPlace(p) {
+  const cell = boardCell(p.x, p.y); if (cell < 0 || W.grid[cell]) return;
+  const m = placeModule(Gm.holding, cell % COLS, (cell / COLS) | 0, Gm.holdRot);
+  Gm.holding = null; Gm.state = 'build'; Gm.sel = m; W.sfx('place'); updHUD();
+}
+window.addEventListener('keydown', e => {
+  if (e.key === 'r' || e.key === 'R') { if (Gm.state === 'place') rotateAt(Gm.ptr || { x: -1, y: -1 }); else if (Gm.state === 'build') { const m = Gm.hover || Gm.sel; if (m && !m.def.fixed && m.def.rotSteps) { rotateModule(m, e.shiftKey ? -1 : 1); W.sfx('place'); } } }
+  if (e.key === ' ' || e.key === 'Enter') { if (Gm.state === 'build') { e.preventDefault(); startPour(); } }
+  if (e.key === 'Delete' || e.key === 'Backspace') sellSel();
+  if (e.key === 'f' || e.key === 'F') $('speedBtn').click();
+  if (Gm.state === 'draft' && $('draft').classList.contains('show') && ['1', '2', '3'].includes(e.key)) pick(Gm.offers[+e.key - 1]);
+  if (e.key === 'Escape') $('help').classList.remove('show');
+});
+
+// ---------- main loop
+let hudT = 0;
+function loop() {
+  if (Gm.state === 'pouring') {
+    for (let k = 0; k < Gm.speed; k++) { frameStep(); if (checkPourEnd()) { finishPour(); break; } }
+    if (AC && flowGain && !muted) { let w = 0; for (let i = 0; i < P.n; i++) if (P.t[i] !== STEAM) w++; flowGain.gain.value = Math.min(0.12, w / 4000); }
+  } else {
+    W.frame++; for (const m of W.mods) { m.flash *= 0.9; m.pulse = (m.pulse || 0) * 0.86; if (m.def.frame) m.def.frame(m); }
+    tickFx(); for (let k = 0; k < NF; k++) W.funnelLevel[k] *= 0.985;
+    if (flowGain) flowGain.gain.value *= 0.9;
+  }
+  if (Gm.banner) { const b = Gm.banner; b.t++; b.life -= Gm.speed > 1 ? 2 : 1; if (b.life <= 0) { Gm.banner = null; if (Gm.state === 'result') Gm.state = 'build'; b.next(); updHUD(); } }
+  const covered = Gm.state === 'title' || Gm.state === 'over' || Gm.state === 'draft';
+  if (!covered || hudT % 2 === 0) render(); // the board is mostly hidden behind full-screen panels
+  if (++hudT % 4 === 0) { updHUD(); if (Gm.state === 'pouring' && hudT % 20 === 0) updLedger(); }
+  requestAnimationFrame(loop);
+}
+
+// ===================== RENDERING: pump-house scene =====================
+const FONT_SLAB = '"Alfa Slab One", Georgia, serif';
+const COL = { water: '#4cc3ff', ember: '#ff7a3d', brass: '#d6aa4f', verd: '#5fae97', bone: '#ece4cf' };
+const REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// seeded noise so the wall looks the same every load
+let _sd = 1337; const srnd = () => { _sd = (_sd * 16807) % 2147483647; return _sd / 2147483647; };
+
+// ---------- static backdrop (drawn once at 2x)
+// static layers are painted at the display canvas's exact pixel size, so drawing them is a 1:1 blit
+const bgCanvas = document.createElement('canvas'), frameCanvas = document.createElement('canvas');
+let staticKey = '';
+function paintStatic() {
+  const key = cv.width + 'x' + cv.height; if (key === staticKey) return; staticKey = key;
+  for (const c of [bgCanvas, frameCanvas]) { c.width = cv.width; c.height = cv.height; }
+  _sd = 1337; paintBackdrop(); paintFrame();
+}
+function paintBackdrop() {
+  const g = bgCanvas.getContext('2d'); g.setTransform(scale, 0, 0, scale, 0, 0);
+  g.fillStyle = lin(g, 0, 0, 0, WH, ['#1d2a28', '#151f1d', '#0e1514']); g.fillRect(0, 0, WW, WH);
+  // ashlar stone courses
+  let y = -10, row = 0;
+  while (y < WH) {
+    const h = 44 + srnd() * 14; let x = row % 2 ? -40 * srnd() - 20 : -10 * srnd();
+    while (x < WW) {
+      const w = 70 + srnd() * 70, L = 11 + srnd() * 6, hue = 165 + srnd() * 20, sat = 8 + srnd() * 8;
+      g.fillStyle = `hsl(${hue},${sat}%,${L}%)`; rr(g, x + 1.5, y + 1.5, w - 3, h - 3, 4); g.fill();
+      g.fillStyle = 'rgba(255,255,255,0.035)'; g.fillRect(x + 3, y + 2.5, w - 6, 1.6);
+      g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(x + 3, y + h - 4, w - 6, 2);
+      for (let k = 0; k < 18; k++) { g.fillStyle = srnd() < 0.5 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.08)'; g.fillRect(x + srnd() * w, y + srnd() * h, 1 + srnd() * 2, 1 + srnd() * 2); }
+      if (srnd() < 0.18) { g.fillStyle = 'rgba(95,150,80,0.10)'; g.beginPath(); g.ellipse(x + srnd() * w, y + h - 3, 8 + srnd() * 16, 3 + srnd() * 3, 0, 0, 7); g.fill(); }
+      x += w;
+    }
+    y += h; row++;
+  }
+  // damp streaks
+  for (let k = 0; k < 14; k++) {
+    const x = srnd() * WW, w = 6 + srnd() * 18, y0 = srnd() * 300, len = 200 + srnd() * 500;
+    g.fillStyle = lin(g, 0, y0, 0, y0 + len, ['rgba(0,0,0,0)', 'rgba(0,0,0,0.16)', 'rgba(0,0,0,0)']); g.fillRect(x, y0, w, len);
+    g.fillStyle = lin(g, 0, y0, 0, y0 + len, ['rgba(140,200,190,0)', 'rgba(140,200,190,0.04)', 'rgba(140,200,190,0)']); g.fillRect(x + w * 0.3, y0, 1.5, len);
+  }
+  // grid rivets at cell corners (marks the slots without boxing them in)
+  for (let r = 0; r <= ROWS; r++) for (let c = 0; c <= COLS; c++) {
+    const x = c * CELL, yy = GY0 + r * CELL; if (c === 0 || c === COLS) continue;
+    g.fillStyle = 'rgba(0,0,0,0.45)'; g.beginPath(); g.arc(x + 0.6, yy + 0.8, 2.6, 0, 7); g.fill();
+    g.fillStyle = ball(g, x, yy, 2.4, ['#b9a571', '#7f6a3a', '#4a3b1c', '#2a210f']); g.beginPath(); g.arc(x, yy, 2.4, 0, 7); g.fill();
+  }
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { g.fillStyle = 'rgba(255,255,255,0.012)'; rr(g, c * CELL + 6, GY0 + r * CELL + 6, CELL - 12, CELL - 12, 10); g.fill(); }
+  // vignette
+  const vg = g.createRadialGradient(WW / 2, WH * 0.45, WH * 0.25, WW / 2, WH * 0.5, WH * 0.75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.55)'); g.fillStyle = vg; g.fillRect(0, 0, WW, WH);
+  // gas-lamp glow, baked
+  for (const x of [25, WW - 25]) { const gr = g.createRadialGradient(x, 104, 2, x, 104, 380); gr.addColorStop(0, 'rgba(255,190,90,0.22)'); gr.addColorStop(0.25, 'rgba(255,170,70,0.08)'); gr.addColorStop(1, 'rgba(255,160,60,0)'); g.fillStyle = gr; g.fillRect(0, 0, WW, WH); }
+  // basin back wall
+  g.fillStyle = lin(g, 0, FUN_Y - 10, 0, WH, ['rgba(0,0,0,0)', 'rgba(0,0,0,0.45)']); g.fillRect(0, FUN_Y - 10, WW, WH - FUN_Y + 10);
+}
+
+// ---------- frame: verdigris pipes + header main
+function pipeV(g, x, y0, y1, w) {
+  g.fillStyle = lin(g, x - w / 2, 0, x + w / 2, 0, ['#173a32', '#5fae97', '#b7ecd9', '#4f9c86', '#173a32']); g.fillRect(x - w / 2, y0, w, y1 - y0);
+  for (let y = y0 + 60; y < y1; y += 160) { g.fillStyle = lin(g, x - w / 2 - 3, 0, x + w / 2 + 3, 0, MAT.brass); rr(g, x - w / 2 - 3, y, w + 6, 10, 2); g.fill(); rivet(g, x, y + 5, 1.6); }
+}
+function paintFrame() {
+  const g = frameCanvas.getContext('2d'); g.setTransform(scale, 0, 0, scale, 0, 0);
+  pipeV(g, 3, 40, WH, 12); pipeV(g, WW - 3, 40, WH, 12);
+  // header main pipe
+  g.fillStyle = lin(g, 0, 18, 0, 42, ['#173a32', '#4f9c86', '#b7ecd9', '#5fae97', '#173a32']); g.fillRect(0, 20, WW, 22);
+  for (let x = 40; x < WW; x += 140) { g.fillStyle = lin(g, 0, 16, 0, 46, MAT.brass); rr(g, x, 16, 12, 30, 2); g.fill(); rivet(g, x + 6, 22, 1.5); rivet(g, x + 6, 40, 1.5); }
+  // gas lamp sconces
+  for (const [x, flip] of [[34, 1], [WW - 34, -1]]) {
+    g.save(); g.translate(x, 92); g.scale(flip, 1);
+    rod(g, -30, -10, -6, -10, 4, MAT.brass); rod(g, -6, -10, -6, 2, 4, MAT.brass);
+    g.fillStyle = 'rgba(255,214,140,0.25)'; rr(g, -15, 2, 18, 22, 4); g.fill(); g.strokeStyle = MAT.brass[2]; g.lineWidth = 1.5; g.stroke();
+    g.fillStyle = lin(g, 0, -2, 0, 4, MAT.brass); rr(g, -17, -1, 22, 5, 2); g.fill(); rr(g, -14, 23, 16, 4, 2); g.fill();
+    g.restore();
+  }
+  // basins: copper divider plates
+  for (let k = 1; k < NF; k++) {
+    const x = k * FW;
+    g.fillStyle = lin(g, x - 5, 0, x + 5, 0, ['#43200e', '#c8743f', '#ffc39a', '#7d3c1b']); g.beginPath(); g.moveTo(x - 4, WH); g.lineTo(x - 4, FUN_Y + 4); g.arc(x, FUN_Y + 4, 4, Math.PI, 0); g.lineTo(x + 4, WH); g.fill();
+    for (let y = FUN_Y + 20; y < WH; y += 26) rivet(g, x, y, 1.4);
+  }
+  g.fillStyle = lin(g, 0, WH - 8, 0, WH, ['#7d3c1b', '#43200e']); g.fillRect(0, WH - 6, WW, 6);
+}
+
+// ---------- water: software metaballs with surface lighting
+const BW = WW / 2, BH = WH / 2;
+const wc = document.createElement('canvas'); wc.width = BW; wc.height = BH; const wctx = wc.getContext('2d');
+const wsh = document.createElement('canvas'); wsh.width = 4; wsh.height = 4; const wshx = wsh.getContext('2d');
+const img = wctx.createImageData(BW, BH), img32 = new Uint32Array(img.data.buffer);
+const dens = new Float32Array(BW * BH), aR = new Float32Array(BW * BH), aG = new Float32Array(BW * BH), aB = new Float32Array(BW * BH);
+const KR = 4, KS = KR * 2 + 1, kern = new Float32Array(KS * KS), T = 0.32;
+for (let y = -KR; y <= KR; y++) for (let x = -KR; x <= KR; x++) { const d2 = (x * x + y * y) / ((KR + 0.5) * (KR + 0.5)); kern[(y + KR) * KS + x + KR] = d2 < 1 ? (1 - d2) * (1 - d2) : 0; }
+const steamSpr = document.createElement('canvas'); steamSpr.width = steamSpr.height = 48; { const g = steamSpr.getContext('2d'); const r = g.createRadialGradient(24, 24, 0, 24, 24, 24); r.addColorStop(0, 'rgba(240,248,255,0.85)'); r.addColorStop(0.5, 'rgba(225,238,245,0.35)'); r.addColorStop(1, 'rgba(220,235,245,0)'); g.fillStyle = r; g.fillRect(0, 0, 48, 48); }
+const _c = [0, 0, 0];
+function partColor(i) {
+  const f = P.fl[i];
+  if (P.t[i] === ICE) { _c[0] = 205; _c[1] = 240; _c[2] = 255; return _c; }
+  if (f & F_RAINBOW) { const h = ((P.id[i] * 37 + W.frame * 3) % 360) / 60; const x = 1 - Math.abs(h % 2 - 1); const m = [[1, x, 0], [x, 1, 0], [0, 1, x], [0, x, 1], [x, 0, 1], [1, 0, x]][Math.floor(h) % 6]; _c[0] = 50 + m[0] * 205; _c[1] = 50 + m[1] * 205; _c[2] = 50 + m[2] * 205; return _c; }
+  if (f & F_GOLD) { _c[0] = 255; _c[1] = 190; _c[2] = 40; return _c; }
+  const h = Math.max(0, P.heat[i]);
+  if (h > 0.05) { _c[0] = 30 + h * 225; _c[1] = 135 - h * 45; _c[2] = 245 - h * 185; return _c; }
+  if (P.heat[i] < -0.1) { const c = -P.heat[i]; _c[0] = 30 + c * 130; _c[1] = 135 + c * 95; _c[2] = 245; return _c; }
+  _c[0] = 38; _c[1] = (f & F_RAIN) ? 158 : 142; _c[2] = 238; return _c;
+}
+function drawWater() {
+  dens.fill(0); aR.fill(0); aG.fill(0); aB.fill(0); img32.fill(0);
+  let x0 = BW, x1 = 0, y0 = BH, y1 = 0;
+  for (let i = 0; i < P.n; i++) {
+    if (P.t[i] === STEAM) continue;
+    const cx = Math.round(P.x[i] * 0.5), cy = Math.round(P.y[i] * 0.5);
+    if (cx < -KR || cy < -KR || cx >= BW + KR || cy >= BH + KR) continue;
+    if (cx < x0) x0 = cx; if (cx > x1) x1 = cx; if (cy < y0) y0 = cy; if (cy > y1) y1 = cy;
+    const c = partColor(i), r = c[0], gg = c[1], b = c[2];
+    for (let ky = 0; ky < KS; ky++) {
+      const yy = cy + ky - KR; if (yy < 0 || yy >= BH) continue;
+      const row = yy * BW;
+      for (let kx = 0; kx < KS; kx++) {
+        const xx = cx + kx - KR; if (xx < 0 || xx >= BW) continue;
+        const w = kern[ky * KS + kx]; if (!w) continue;
+        const o = row + xx; dens[o] += w; aR[o] += w * r; aG[o] += w * gg; aB[o] += w * b;
+      }
+    }
+  }
+  if (x1 < x0) return;
+  x0 = Math.max(2, x0 - KR - 1); x1 = Math.min(BW - 3, x1 + KR + 1); y0 = Math.max(2, y0 - KR - 1); y1 = Math.min(BH - 3, y1 + KR + 1);
+  const LX = -0.55, LY = -0.83;
+  for (let y = y0; y <= y1; y++) {
+    let o = y * BW + x0;
+    for (let x = x0; x <= x1; x++, o++) {
+      const d = dens[o];
+      if (d < T * 0.45) continue;
+      let r = aR[o] / d, g = aG[o] / d, b = aB[o] / d;
+      // surface normal from the density gradient -> lit highlight on the upper-left rim, shade lower-right
+      // 5-tap gradient: smoother normals so individual particles don't read as beads
+      const gx = (dens[o + 2] - dens[o - 2]) * 0.35 + (dens[o + 1] - dens[o - 1]) * 0.3, gy = (dens[o + 2 * BW] - dens[o - 2 * BW]) * 0.35 + (dens[o + BW] - dens[o - BW]) * 0.3;
+      // light it like a liquid tube: glint on the lit rim, shade on the far rim, thin water reads lighter
+      const gm = Math.sqrt(gx * gx + gy * gy) + 1e-4, fdir = -(gx * LX + gy * LY) / gm;
+      const dist = (d - T * 0.7) / gm; // ~distance inside the surface, in buffer pixels
+      const rim = Math.max(0, Math.min(1, 1 - dist / 2.4));
+      const thin = Math.max(0, Math.min(1, 1 - (d - T) / 2.2)), deep = Math.max(0, Math.min(1, (d - 1.4) / 5));
+      r += (95 - r) * thin * 0.35; g += (195 - g) * thin * 0.35; b += (255 - b) * thin * 0.3;
+      const dk = 1 - deep * 0.4 - (fdir < 0 ? rim * -fdir * 0.32 : 0);
+      r *= dk; g *= dk; b *= 1 - deep * 0.22 - (fdir < 0 ? rim * -fdir * 0.2 : 0);
+      const hl = fdir > 0.15 ? rim * rim * Math.min(1, (fdir - 0.15) * 1.6) * 0.85 : 0;
+      r += (255 - r) * hl; g += (255 - g) * hl; b += (255 - b) * hl;
+      let a = 205 + hl * 50; if (d < T * 1.15) { const u = (d - T * 0.45) / (T * 0.7); a = (u * u * (3 - 2 * u) * a) | 0; }
+      if (r > 255) r = 255; if (g > 255) g = 255; if (b > 255) b = 255;
+      img32[o] = (a << 24) | ((b & 255) << 16) | ((g & 255) << 8) | (r & 255);
+    }
+  }
+  wctx.putImageData(img, 0, 0, x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+  ctx.imageSmoothingEnabled = true;
+  const bx = x0, by = y0, bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+  const sw = Math.max(1, bw >> 2), sh = Math.max(1, bh >> 2);
+  if (wsh.width < sw || wsh.height < sh) { wsh.width = Math.max(sw, wsh.width); wsh.height = Math.max(sh, wsh.height); }
+  wshx.globalCompositeOperation = 'source-over'; wshx.clearRect(0, 0, wsh.width, wsh.height); wshx.drawImage(wc, bx, by, bw, bh, 0, 0, sw, sh);
+  wshx.globalCompositeOperation = 'source-in'; wshx.fillStyle = '#001018'; wshx.fillRect(0, 0, sw, sh);
+  ctx.save(); ctx.globalAlpha = 0.38; ctx.drawImage(wsh, 0, 0, sw, sh, bx * 2 + 1, by * 2 + 5, bw * 2, bh * 2); ctx.restore();
+  ctx.drawImage(wc, bx, by, bw, bh, bx * 2, by * 2, bw * 2, bh * 2);
+  // glints: particles on the lit (upper-left) surface catch a streak of light along their motion
+  ctx.save(); ctx.lineCap = 'round';
+  for (let i = 0; i < P.n; i++) {
+    const t = P.t[i]; if (t === STEAM) continue;
+    const qx = Math.round(P.x[i] * 0.5 - 2.2), qy = Math.round(P.y[i] * 0.5 - 2.8);
+    if (qx < 0 || qy < 0 || qx >= BW || qy >= BH || dens[qy * BW + qx] > T * 0.55) continue;
+    const vx = P.vx[i], vy = P.vy[i], sp = Math.hypot(vx, vy), L = 1 + Math.min(5, sp * 1.4);
+    const ux = sp > 0.05 ? vx / sp : 0.7, uy = sp > 0.05 ? vy / sp : -0.7;
+    ctx.strokeStyle = t === ICE ? 'rgba(255,255,255,0.85)' : (P.fl[i] & F_GOLD) ? 'rgba(255,250,215,0.8)' : 'rgba(225,245,255,0.62)';
+    ctx.lineWidth = 1.5; ctx.beginPath(); const x = P.x[i] - 2.4, y = P.y[i] - 3; ctx.moveTo(x - ux * L * 0.5, y - uy * L * 0.5); ctx.lineTo(x + ux * L * 0.5, y + uy * L * 0.5); ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawSteam() {
+  for (let i = 0; i < P.n; i++) {
+    if (P.t[i] !== STEAM) continue;
+    const l = P.life[i] / 1500, s = 22 + l * 40;
+    ctx.globalAlpha = (0.32 * (1 - l) + 0.03) * Math.min(1, P.life[i] / 25);
+    ctx.drawImage(steamSpr, P.x[i] - s / 2 + Math.sin(P.id[i] + P.life[i] * 0.02) * 4, P.y[i] - s / 2, s, s);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ---------- basins
+W.funnelLevel = [0, 0, 0, 0, 0];
+function drawBasins() {
+  const t = W.frame * 0.08;
+  for (let k = 0; k < NF; k++) {
+    const x = k * FW + 4, w = FW - 8, f = W.funnelFlash[k];
+    // pooled water level
+    const lv = Math.min(54, W.funnelLevel[k]);
+    if (lv > 0.5) {
+      const top = WH - 6 - lv;
+      ctx.fillStyle = lin(ctx, 0, top, 0, WH, ['rgba(110,200,255,0.85)', 'rgba(25,110,200,0.85)', 'rgba(10,50,110,0.9)']);
+      ctx.beginPath(); ctx.moveTo(x, WH - 6);
+      for (let xx = 0; xx <= w; xx += 8) ctx.lineTo(x + xx, top + Math.sin(t + xx * 0.12 + k) * (1.5 + f * 2.5));
+      ctx.lineTo(x + w, WH - 6); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(220,245,255,0.6)'; ctx.lineWidth = 1.2; ctx.beginPath();
+      for (let xx = 0; xx <= w; xx += 8) ctx[xx ? 'lineTo' : 'moveTo'](x + xx, top + Math.sin(t + xx * 0.12 + k) * (1.5 + f * 2.5)); ctx.stroke();
+    }
+    if (f > 0.05) { ctx.fillStyle = `rgba(110,200,255,${f * 0.18})`; ctx.fillRect(x, FUN_Y, w, WH - FUN_Y); }
+    // enamel value plate
+    const v = W.funnels[k], cx = k * FW + FW / 2, cy = WH - 34;
+    ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(cx + 1, cy + 2, 24, 16, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = lin(ctx, 0, cy - 16, 0, cy + 16, ['#f6f0de', '#d8ceb3']); ctx.beginPath(); ctx.ellipse(cx, cy, 23, 15, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = v >= 5 ? '#b8860b' : '#1d4f7a'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.ellipse(cx, cy, 20, 12.5, 0, 0, 7); ctx.stroke();
+    ctx.fillStyle = v >= 5 ? '#9a6b00' : '#174a76'; ctx.font = `20px ${FONT_SLAB}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(v, cx, cy + 1);
+  }
+}
+
+// ---------- faucet (brass spigot with iron handwheel that slides along the main)
+let wheelAng = 0;
+function drawFaucet() {
+  const x = W.faucetX, can = Gm.state === 'build' || Gm.state === 'place';
+  if (W.emitting) wheelAng += 0.12;
+  ctx.save(); ctx.translate(x, 0);
+  ctx.fillStyle = lin(ctx, -16, 0, 16, 0, MAT.brass); rr(ctx, -16, 14, 32, 34, 5); ctx.fill(); ctx.strokeStyle = MAT.brass[3]; ctx.lineWidth = 1; ctx.stroke();
+  rod(ctx, 0, 44, 0, 74, 14, MAT.brass);
+  ctx.fillStyle = lin(ctx, -10, 0, 10, 0, MAT.brass); rr(ctx, -10, 72, 20, 12, 3); ctx.fill(); ctx.strokeStyle = MAT.brass[3]; ctx.stroke();
+  ctx.fillStyle = '#0b1416'; ctx.beginPath(); ctx.ellipse(0, 84, 6, 2, 0, 0, 7); ctx.fill();
+  // handwheel
+  ctx.save(); ctx.translate(0, 8); ctx.scale(1, 0.42); ctx.rotate(wheelAng);
+  ctx.strokeStyle = MAT.enamelRed[1]; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, 0, 15, 0, 7); ctx.stroke();
+  for (let k = 0; k < 5; k++) { const a = k * Math.PI * 2 / 5; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * 15, Math.sin(a) * 15); ctx.stroke(); }
+  ctx.restore();
+  rod(ctx, 0, 8, 0, 16, 4, MAT.iron);
+  // status lamp
+  ctx.fillStyle = W.emitting ? '#7dffb0' : '#ff6a4a'; ctx.save(); ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 8; ctx.beginPath(); ctx.arc(0, 31, 4, 0, 7); ctx.fill(); ctx.restore();
+  if (can) { ctx.fillStyle = 'rgba(236,228,207,0.75)'; ctx.font = `13px ${FONT_SLAB}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('‹', -26, 31); ctx.fillText('›', 26, 31); }
+  ctx.restore();
+}
+
+// ---------- flickering lamplight (cheap per-frame overlay)
+function drawLamplight() {
+  const fl = REDUCED ? 1 : 0.92 + Math.sin(W.frame * 0.13) * 0.04 + Math.sin(W.frame * 0.31) * 0.03;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (const x of [25, WW - 25]) {
+    const fx = x + (x < WW / 2 ? 2 : -2), gr = ctx.createRadialGradient(fx, 106, 1, fx, 106, 26); gr.addColorStop(0, `rgba(255,200,110,${0.35 * fl})`); gr.addColorStop(1, 'rgba(255,170,70,0)');
+    ctx.fillStyle = gr; ctx.fillRect(fx - 26, 80, 52, 52);
+    ctx.fillStyle = `rgba(255,224,160,${0.9 * fl})`; ctx.beginPath(); ctx.ellipse(fx, 106, 3, 6 * fl, 0, 0, 7); ctx.fill();
+  }
+  ctx.restore();
+}
+
+// ---------- module drop shadows: a blurred silhouette per module type+rotation, cached
+// (drawn small then stretched, which blurs it for free). Moving parts use their resting pose.
+const shadowCache = new Map();
+function shadowSprite(m) {
+  const key = m.def.key + ':' + (m.rotIdx || 0) + ':' + (m.mir || 1); let c = shadowCache.get(key); if (c) return c;
+  const big = document.createElement('canvas'); big.width = big.height = 120; const g = big.getContext('2d');
+  const fake = { def: m.def, st: {}, flash: 0, rot: m.rot, mir: m.mir, boost: 1 }; if (m.def.init) m.def.init(fake);
+  g.translate(60, 60); g.rotate(fake.rot); if (m.mir === -1) g.scale(-1, 1); try { m.def.draw(g, fake); } catch (e) { }
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#000'; g.fillRect(0, 0, 120, 120);
+  c = document.createElement('canvas'); c.width = c.height = 30; const s2 = c.getContext('2d'); s2.imageSmoothingEnabled = true; s2.drawImage(big, 0, 0, 30, 30);
+  shadowCache.set(key, c); return c;
+}
+function drawModuleTo(g, m, alpha) {
+  g.save(); g.globalAlpha = alpha == null ? 1 : alpha; g.translate(m.cx, m.cy);
+  const pu = REDUCED ? 0 : (m.pulse || 0); if (pu > 0.01) g.scale(1 + pu * 0.12, 1 + pu * 0.12);
+  g.rotate(m.rot); if (m.mir === -1) g.scale(-1, 1); m.def.draw(g, m); g.restore();
+  if (m.boost > 1) { g.fillStyle = 'rgba(0,0,0,0.55)'; rr(g, m.cx + 14, m.cy - 39, 24, 14, 7); g.fill(); g.fillStyle = '#f7d77a'; g.font = `10px ${FONT_SLAB}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('×' + m.boost, m.cx + 26, m.cy - 32); }
+}
+function drawModules() {
+  ctx.save(); ctx.globalAlpha = 0.55; ctx.imageSmoothingEnabled = true;
+  for (const m of W.mods) if (!(Gm.drag && Gm.drag.m === m && Gm.drag.moved)) ctx.drawImage(shadowSprite(m), m.cx - 60 + 3, m.cy - 60 + 7, 120, 120);
+  ctx.restore();
+  for (const m of W.mods) if (!(Gm.drag && Gm.drag.m === m && Gm.drag.moved)) drawModuleTo(ctx, m);
+}
+
+// ---------- floating bodies (drawn before the water so a floating duck sits *in* it)
+function drawBodies() {
+  for (const b of W.bodies) {
+    ctx.save(); ctx.translate(b.x, b.y);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(2, b.r * 0.9, b.r * 0.9, b.r * 0.3, 0, 0, 7); ctx.fill();
+    if (b.kind === 'marble') {
+      ctx.fillStyle = ball(ctx, 0, 0, b.r, ['#ffffff', '#c9d2d0', '#66706e', '#262c2b']); ctx.beginPath(); ctx.arc(0, 0, b.r, 0, 7); ctx.fill();
+      ctx.save(); ctx.rotate(b.ang); ctx.strokeStyle = 'rgba(40,50,50,0.35)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(0, 0, b.r * 0.6, -0.6, 0.6); ctx.stroke(); ctx.restore();
+      ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.arc(-b.r * 0.35, -b.r * 0.4, b.r * 0.22, 0, 7); ctx.fill();
+    } else if (b.kind === 'duck') {
+      ctx.rotate(Math.max(-0.5, Math.min(0.5, b.vx * 0.25))); const s = b.r / 18; ctx.scale(s * (b.vx > 0.05 ? -1 : 1), s); ctx.translate(0, -2);
+      A.duck(ctx, { flash: 0, st: { h: 0 } }, true);
+    }
+    ctx.restore();
+  }
+}
+
+// ---------- aim preview
+let prevKey = '', prevPaths = [];
+function drawPreview() {
+  const key = W.faucetX + '|' + W.mods.map(m => m.id + ':' + m.c + ',' + m.r + ',' + m.rotIdx).join(';');
+  if (key !== prevKey) { prevKey = key; prevPaths = tracePreview(); }
+  ctx.fillStyle = 'rgba(120,205,255,0.24)';
+  for (const p of prevPaths) for (let k = 0; k < p.length; k += 4) { ctx.beginPath(); ctx.arc(p[k], p[k + 1], 1.8, 0, 7); ctx.fill(); }
+}
+
+// ---------- popups & spray
+function drawPopups() {
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const p of W.popups) {
+    if (p.life0 == null) p.life0 = p.life; // popups live for different spans; animate on each one's own clock
+    const age = 1 - p.life / p.life0; let s = age < 0.08 ? 0.6 + age / 0.08 * 0.5 : age < 0.16 ? 1.1 - (age - 0.08) / 0.08 * 0.1 : 1; s += (p.bump || 0) * 0.18;
+    const big = p.kind === 'm', fs = big ? 15 : 13;
+    ctx.save(); ctx.globalAlpha = Math.min(1, p.life * 2.5); ctx.translate(p.x, p.y); ctx.scale(s, s);
+    ctx.font = `${fs}px ${FONT_SLAB}`; const w = ctx.measureText(p.txt).width + 14;
+    ctx.fillStyle = big ? 'rgba(120,32,8,0.88)' : p.kind === 'note' ? 'rgba(20,50,30,0.9)' : 'rgba(6,28,48,0.82)';
+    rr(ctx, -w / 2, -fs * 0.75, w, fs * 1.5, fs * 0.75); ctx.fill();
+    ctx.strokeStyle = big ? 'rgba(255,140,80,0.7)' : p.kind === 'note' ? 'rgba(140,240,170,0.6)' : 'rgba(110,200,255,0.5)'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = p.col; ctx.fillText(p.txt, 0, 1); ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
+function drawSpray() {
+  for (const s of W.spray) { ctx.globalAlpha = Math.max(0, s.life) * 0.9; ctx.fillStyle = s.col; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7); ctx.fill(); }
+  for (const s of W.sparks) { ctx.globalAlpha = s.life; ctx.fillStyle = s.col; ctx.beginPath(); ctx.arc(s.x, s.y, 1.8, 0, 7); ctx.fill(); }
+  ctx.globalAlpha = 1;
+}
+
+// ---------- end-of-pour tally (points x mult, counting up)
+function drawTally() {
+  const b = Gm.banner; if (!b) return;
+  const a = Math.min(1, b.t / 12, b.life / 18), cy = 420;
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.fillStyle = 'rgba(8,14,13,0.88)'; rr(ctx, 50, cy - 70, 540, 196, 18); ctx.fill();
+  ctx.strokeStyle = b.col; ctx.lineWidth = 2; ctx.stroke();
+  ctx.strokeStyle = 'rgba(214,170,79,0.35)'; ctx.lineWidth = 1; rr(ctx, 56, cy - 64, 528, 184, 14); ctx.stroke();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = b.col; ctx.font = `26px ${FONT_SLAB}`; ctx.fillText(b.title, WW / 2, cy - 38);
+  // plaques
+  const k = Math.min(1, Math.max(0, (b.t - 10) / 25)), e = 1 - Math.pow(1 - k, 3);
+  const plaque = (x, txt, bg, fg) => { ctx.font = `24px ${FONT_SLAB}`; const w = Math.max(96, ctx.measureText(txt).width + 28); ctx.fillStyle = bg; rr(ctx, x - w / 2, cy - 2, w, 40, 10); ctx.fill(); ctx.fillStyle = fg; ctx.fillText(txt, x, cy + 19); };
+  plaque(WW / 2 - 110 * e - 20, fmt(b.pts), '#0f3654', '#8fdcff');
+  ctx.fillStyle = COL.bone; ctx.font = `22px ${FONT_SLAB}`; ctx.fillText('×', WW / 2 - 20 + 0, cy + 19);
+  plaque(WW / 2 + 70 * e, b.mult.toFixed(2), '#5a1a08', '#ffb08a');
+  const c = Math.min(1, Math.max(0, (b.t - 30) / 45)), shown = b.sc * (1 - Math.pow(1 - c, 3));
+  ctx.fillStyle = '#fff3d6'; ctx.font = `30px ${FONT_SLAB}`; ctx.fillText(c > 0 ? '= ' + fmt(shown) : '', WW / 2, cy + 70);
+  if (b.sub) { ctx.fillStyle = 'rgba(236,228,207,0.75)'; ctx.font = '15px Barlow, system-ui, sans-serif'; ctx.fillText(b.sub, WW / 2, cy + 112 - 4); }
+  ctx.restore();
+}
+
+// ---------- full frame
+function render() {
+  let sx = 0, sy = 0;
+  if (W.shake > 0.05 && !REDUCED) { sx = (Math.random() - 0.5) * W.shake * 2; sy = (Math.random() - 0.5) * W.shake * 2; }
+  paintStatic();
+  ctx.setTransform(1, 0, 0, 1, sx * scale, sy * scale); ctx.drawImage(bgCanvas, 0, 0);
+  ctx.setTransform(scale, 0, 0, scale, sx * scale, sy * scale);
+  if (Gm.state === 'place' || Gm.drag) for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (!W.grid[r * COLS + c]) { ctx.strokeStyle = 'rgba(214,170,79,0.28)'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 5]); rr(ctx, c * CELL + 5, GY0 + r * CELL + 5, CELL - 10, CELL - 10, 10); ctx.stroke(); ctx.setLineDash([]); }
+  if (Gm.state === 'build' || Gm.state === 'place') drawPreview();
+  drawBasins();
+  drawModules();
+  drawBodies();
+  drawWater();
+  for (const m of W.mods) if (m.def.front && !(Gm.drag && Gm.drag.m === m && Gm.drag.moved)) { ctx.save(); ctx.translate(m.cx, m.cy); const pu = REDUCED ? 0 : (m.pulse || 0); if (pu > 0.01) ctx.scale(1 + pu * 0.12, 1 + pu * 0.12); ctx.rotate(m.rot); if (m.mir === -1) ctx.scale(-1, 1); m.def.front(ctx, m); ctx.restore(); }
+  drawSteam(); drawSpray();
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, sx * scale, sy * scale);
+  const fw = frameCanvas.width, fh = frameCanvas.height, ex = Math.ceil(12 * scale), top = Math.ceil(130 * scale), bas = Math.floor((FUN_Y - 4) * scale);
+  ctx.drawImage(frameCanvas, 0, 0, fw, top, 0, 0, fw, top);
+  ctx.drawImage(frameCanvas, 0, top, ex, bas - top, 0, top, ex, bas - top); ctx.drawImage(frameCanvas, fw - ex, top, ex, bas - top, fw - ex, top, ex, bas - top);
+  ctx.drawImage(frameCanvas, 0, bas, fw, fh - bas, 0, bas, fw, fh - bas);
+  ctx.restore();
+  drawFaucet();
+  drawLamplight();
+  const hm = Gm.sel || Gm.hover;
+  if (hm && W.mods.includes(hm)) { ctx.strokeStyle = Gm.sel === hm ? 'rgba(247,215,122,0.95)' : 'rgba(247,215,122,0.4)'; ctx.lineWidth = 2; rr(ctx, hm.c * CELL + 3, GY0 + hm.r * CELL + 3, CELL - 6, CELL - 6, 11); ctx.stroke(); }
+  const ptr = Gm.ptr;
+  if (ptr && (Gm.state === 'place' || (Gm.drag && Gm.drag.moved))) {
+    const def = Gm.state === 'place' ? Gm.holding : Gm.drag.m.def; const rotIdx = Gm.state === 'place' ? Gm.holdRot : Gm.drag.m.rotIdx;
+    const cell = boardCell(ptr.x, ptr.y);
+    const fake = { def, st: Gm.drag ? Gm.drag.m.st : (Gm.ghostSt || {}), flash: 0, rot: def.rotSteps && !def.mirror ? rotIdx * Math.PI * 2 / def.rotSteps : 0, mir: def.mirror && rotIdx ? -1 : 1, boost: 1 };
+    if (cell >= 0) { const c = cell % COLS, r = (cell / COLS) | 0; fake.cx = c * CELL + CELL / 2; fake.cy = GY0 + r * CELL + CELL / 2; const occ = W.grid[cell]; const bad = occ && occ !== (Gm.drag && Gm.drag.m) && (occ.def.fixed || Gm.state === 'place'); ctx.fillStyle = bad ? 'rgba(255,90,60,0.16)' : 'rgba(214,170,79,0.16)'; rr(ctx, c * CELL + 4, GY0 + r * CELL + 4, CELL - 8, CELL - 8, 10); ctx.fill(); }
+    else { fake.cx = ptr.x; fake.cy = ptr.y; }
+    drawModuleTo(ctx, fake, 0.8);
+  }
+  drawPopups();
+  drawTally();
+}
+
+// ===================== BOOT =====================
+resize();
+{ const b = loadBest(); if (b) $('bestLine').textContent = `Best run: round ${b.round}, best pour ${fmt(b.pour)}`; }
+W.funnelLevel = [0, 0, 0, 0, 0];
+newGame(); $('draft').classList.remove('show'); Gm.state = 'title';
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { prevKey = ''; });
+loop();
+
+
+</script>
+</body>
+</html>
