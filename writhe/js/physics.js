@@ -76,16 +76,21 @@ class Rope{constructor(n,len,x,y,z){this.n=n;this.seg=len/(n-1);this.p=new Float
 /* ---------- particles ---------- types: see parVS */
 const FXP=[];const PCAP=2600;
 function fx(t,x,y,z,o){if(FXP.length>=PCAP)FXP.splice(0,60);const p=Object.assign({t,x,y,z,vx:0,vy:0,vz:0,s:.3,gs:0,r:1,g:1,b:1,a:1,l:0,d:1,rot:Math.random()*6.28,vr:0,gr:0,dr:0,add:1,st:0,sd:Math.random(),fi:.1,ax:0,ay:0,az:0},o);FXP.push(p);return p}
-function stepFX(dt){for(let i=FXP.length-1;i>=0;i--){const p=FXP[i];p.l+=dt/p.d;if(p.l>=1){FXP[i]=FXP[FXP.length-1];FXP.pop();continue}if(p.dl>0){}const k=Math.exp(-p.dr*dt);p.vx*=k;p.vy=p.vy*k-p.gr*dt;p.vz*=k;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.s+=p.gs*dt;p.rot+=p.vr*dt;if(p.gr>0&&p.t!==3){const g=groundH(p.x,p.z);if(p.y<g+.03&&p.vy<0){p.y=g+.03;p.vy*=-.35;p.vx*=.6;p.vz*=.6;p.vr*=.4}}}}
+function stepFX(dt){for(let i=FXP.length-1;i>=0;i--){const p=FXP[i];p.l+=dt/p.d;if(p.l>=1){FXP[i]=FXP[FXP.length-1];FXP.pop();continue}if(p.dl>0){}const k=Math.exp(-p.dr*dt);p.vx*=k;p.vy=p.vy*k-p.gr*(PH.g<15?.45:1)*dt;p.vz*=k;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.s+=p.gs*dt;p.rot+=p.vr*dt;if(p.gr>0&&p.t!==3){const g=groundH(p.x,p.z);if(p.y<g+.03&&p.vy<0){p.y=g+.03;p.vy*=-.35;p.vx*=.6;p.vz*=.6;p.vr*=.4}}}}
+/* flames that live as long as whatever is burning: re-issued every frame, animated in the shader */
+const TONG=[];const FIREC=[3.2,1.05,.18];
+function tongue(x,y,z,w,h,seed,k,c){if(TONG.length<520&&inView(x,z,2))TONG.push([x,y,z,w,h,seed,k===undefined?1:k,c||FIREC])}
 function drawFX(){PART.n=0;const add=(p)=>{if(!inView(p.x,p.z,4))return;const f=Math.min(1,p.l/p.fi)*(1-p.l)*(p.t===7?3:1.6);const a=p.a*Math.min(1,f);
-    if(p.t===2)PART.add(p.x,p.y,p.z,p.s,p.vx,p.vy,p.vz,p.st||.04,p.r,p.g,p.b,a,2,p.l,p.add,p.sd);
-    else if(p.t===9||p.t===6)PART.add(p.x,p.y,p.z,p.s,p.ax,p.ay,p.az,0,p.r,p.g,p.b,p.t===6?p.a:a,p.t,p.l,p.add,p.sd);
+    if(p.t===2||p.t===11){const vm=Math.hypot(p.vx,p.vy,p.vz),vk=Math.min(1,(p.vy<-30?60:13)/(vm||1));PART.add(p.x,p.y,p.z,p.s,p.vx*vk,p.vy*vk,p.vz*vk,p.st||.04,p.r,p.g,p.b,p.t===11?1:a,p.t,p.l,p.add,p.sd)}
+    else if(p.t===9||p.t===6||p.t===12)PART.add(p.x,p.y,p.z,p.s,p.ax,p.ay,p.az,0,p.r,p.g,p.b,p.t===6?p.a:a,p.t,p.l,p.add,p.sd);
     else PART.add(p.x,p.y,p.z,p.s,p.vx,p.vy,p.vz,p.rot,p.r,p.g,p.b,p.t===5?p.a:a,p.t,p.l,p.add,p.sd)};
-  for(const p of FXP)if(p.t===5||p.t===6||p.t===3||p.t===8)add(p);for(const p of FXP)if(p.t===1||p.t===7)add(p);for(const p of FXP)if(p.t===0||p.t===2||p.t===4||p.t===9)add(p)}
+  for(const p of FXP)if(p.t===5||p.t===6||p.t===3||p.t===8||p.t===12)add(p);for(const p of FXP)if(p.t===1||p.t===7||p.t===11)add(p);
+  TONG.sort((a,b)=>a[2]-b[2]);const wx=U.uWind[0],wz=U.uWind[1];for(const t of TONG)PART.add(t[0],t[1]-.04,t[2],t[3],(wx*.13+Math.sin(t[5]*40+G.time*1.7)*.10)*t[4],t[4],(wz*.13+Math.cos(t[5]*31+G.time*1.4)*.08)*t[4],0,t[7][0],t[7][1],t[7][2],t[6],10,0,0,t[5]%1);TONG.length=0;
+  for(const p of FXP)if(p.t===4)add(p);for(const p of FXP)if(p.t===0||p.t===2||p.t===9)add(p)}
 
 /* ---------- droplets: real lit geometry that splats, ripples and stains ---------- */
 const DROP=[];
-function drop(x,y,z,vx,vy,vz,s,alt){if(DROP.length>620)DROP.shift();DROP.push({x,y,z,vx,vy,vz,s,alt:alt||0,l:0})}
+function drop(x,y,z,vx,vy,vz,s,alt){if(DROP.length>900)DROP.shift();DROP.push({x,y,z,vx,vy,vz,s,alt:alt||0,l:0})}
 function stepDrops(dt){for(let i=DROP.length-1;i>=0;i--){const d=DROP[i];d.l+=dt;d.vy-=PH.g*.85*dt;d.x+=d.vx*dt;d.y+=d.vy*dt;d.z+=d.vz*dt;const g=groundH(d.x,d.z),lv=PH.liq>=0&&PH.liq!==2?PH.lvl:-99;
-    if(d.y<Math.max(g,lv)||d.l>4){const sz=d.s*rr(4,8);if(d.y>-3){stSplat(d.x+d.vx*.01,d.z+d.vz*.01,sz,d.alt?0:rr(.6,1),0,0,d.alt?rr(.6,1):0,d.s>.07);if(g<lv)stRip(d.x,d.z,.35,-.12)}DROP[i]=DROP[DROP.length-1];DROP.pop()}}}
-function drawDrops(){const q=[0,0,0,1];for(const d of DROP){if(!inView(d.x,d.z,1))continue;const v=Math.hypot(d.vx,d.vy,d.vz)||1;qFromY(q,d.vx/v,d.vy/v,d.vz/v);const st=1+Math.min(v*.14,2.6),k=d.s/Math.sqrt(st);put('ball',d.x,d.y,d.z,q,k,d.s*st,k,d.alt?U.uGoo2:U.uGoo,15,d.alt?U.gooEm:0,0,0,0,0,0)}}
+    if(d.y<Math.max(g,lv)||d.l>4){const sz=d.s*rr(7,14);if(d.y>-3){stSplat(d.x+d.vx*.01,d.z+d.vz*.01,sz,d.alt?0:rr(.6,1),0,0,d.alt?rr(.6,1):0,d.s>.035);if(g<lv)stRip(d.x,d.z,.35,-.12)}DROP[i]=DROP[DROP.length-1];DROP.pop()}}}
+function drawDrops(){const q=[0,0,0,1];for(const d of DROP){if(!inView(d.x,d.z,1))continue;const v=Math.hypot(d.vx,d.vy,d.vz)||1;qFromY(q,d.vx/v,d.vy/v,d.vz/v);const st=1+Math.min(v*.26,4.2),k=d.s/Math.sqrt(st);put('ball',d.x,d.y,d.z,q,k,d.s*st,k,d.alt?U.uGoo2:U.uGoo,15,d.alt?U.gooEm:0,0,0,0,0,0)}}

@@ -1,12 +1,12 @@
 'use strict';
 /* ---------- frame pipeline ---------- */
-const CAM={x:0,y:0,z:0,tx:0,ty:0,tz:0,dist:27,pitch:.93,fov:.62,sh:0,shx:0,shy:0,kx:0,kz:0,VP:null,IVP:null,R:[1,0,0],Up:[0,1,0]};
+const CAM={vx:24,vs:16,vn:21,x:0,y:0,z:0,tx:0,ty:0,tz:0,dist:27,pitch:.93,fov:.62,sh:0,shx:0,shy:0,kx:0,kz:0,VP:null,IVP:null,R:[1,0,0],Up:[0,1,0]};
 const FIELD={};const LIGHTS=[];const SHOCK=[];let PART,LS,STAMP={};
 const FX={hurt:0,ca:0,fade:0,fadeC:[.5,.5],flash:0,exp:1,haze:0};
 const FSZ=80;
 const PG={};
 function gfxInit(){
-  U.uT=0;gl.disable(gl.DITHER);quadVAO=gl.createVertexArray();buildMeshes();strandInit();
+  U.uT=0;U.uWindO=[0,0];gl.disable(gl.DITHER);quadVAO=gl.createVertexArray();buildMeshes();strandInit();
   const P=(n,v,f)=>PG[n]=prog(n,GLSL[v],GLSL[f]);
   P('inst','instVS','instFS');P('instS','instVS','empty');P('str','strVS','strFS');P('strS','strVS','empty');P('ground','groundVS','groundFS');P('groundS','groundVS','empty');P('grass','grassVS','grassFS');
   P('ao','quad','aoFS');P('sun','quad','sunFS');P('light','lightVS','lightFS');P('lm','lmVS','lmFS');P('liq','liqVS','liqFS');P('fog','quad','fogFS');P('fogUp','quad','fogUpFS');P('par','parVS','parFS');P('wth','wthVS','wthFS');
@@ -31,23 +31,27 @@ function gfxInit(){
   PART=stream(4,GX.low?2200:4200);LS=stream(2,96);
   gl.bindFramebuffer(gl.FRAMEBUFFER,null)}
 function resize(force){const cw=innerWidth,ch=innerHeight,dpr=Math.min(devicePixelRatio||1,GX.low?1.5:2);const w=Math.max(2,Math.round(cw*dpr*GX.scale)),h=Math.max(2,Math.round(ch*dpr*GX.scale));
-  if(!force&&w===GX.w&&h===GX.h)return;GX.w=w;GX.h=h;canvas.width=w;canvas.height=h;const f=GX.f;['gb','hdr','hdr2','ao','fog','fog2','ldr'].forEach(k=>freeF(f[k]));(f.bl||[]).forEach(freeF);
-  f.gb=fbo(w,h,['rgba8','a2','rgba8'],{near:1});f.hdr=fbo(w,h,['hdr']);f.hdr2=fbo(w,h,['hdr']);f.ao=fbo(w>>1,h>>1,['rgba8']);f.fog=fbo(w>>1,h>>1,['hdr']);f.fog2=fbo(w>>1,h>>1,['hdr']);f.ldr=fbo(w,h,['rgba8']);
+  /* the page canvas stays at screen size; only the 3D buffers shrink, and the last pass scales up cleanly */
+  const ow=Math.round(cw*Math.max(dpr*GX.scale,Math.min(dpr,1.5))),oh=Math.round(ch*Math.max(dpr*GX.scale,Math.min(dpr,1.5)));if(canvas.width!==ow||canvas.height!==oh){canvas.width=ow;canvas.height=oh}
+  const fd=GX.q>0?1:2;if(!force&&w===GX.w&&h===GX.h&&fd===GX.fd)return;GX.w=w;GX.h=h;GX.fd=fd;const f=GX.f;['gb','hdr','hdr2','ao','fog','fog2','ldr'].forEach(k=>freeF(f[k]));(f.bl||[]).forEach(freeF);
+  f.gb=fbo(w,h,['rgba8','a2','rgba8'],{near:1});f.hdr=fbo(w,h,['hdr']);f.hdr2=fbo(w,h,['hdr']);f.ao=fbo(w>>1,h>>1,['rgba8']);f.fog=fbo(w>>fd,h>>fd,['hdr']);f.fog2=fbo(w>>fd,h>>fd,['hdr']);f.ldr=fbo(w,h,['rgba8']);
   f.bl=[];let a=w>>1,b=h>>1;for(let i=0;i<6;i++){f.bl.push(fbo(Math.max(2,a),Math.max(2,b),['hdr']));a>>=1;b>>=1}}
 function camUpdate(){const a=GX.w/GX.h,p=CAM.pitch;const zo=CAM.dist*(a<1?1+(1-a)*.55:1);const sx=CAM.shx+CAM.kx,sz=CAM.shy+CAM.kz;
-  const tx=CAM.tx+sx,ty=CAM.ty,tz=CAM.tz+sz;CAM.x=tx;CAM.y=ty+Math.sin(p)*zo;CAM.z=tz+Math.cos(p)*zo;const e=[CAM.x,CAM.y,CAM.z];
+  const tx=CAM.tx+sx,ty=CAM.ty,tz=CAM.tz+sz;CAM.vx=Math.tan(CAM.fov/2)*Math.max(a,.6)*zo*1.36+2.5;CAM.vn=zo*.55+4.5;CAM.vs=zo*.33+6.5;CAM.x=tx;CAM.y=ty+Math.sin(p)*zo;CAM.z=tz+Math.cos(p)*zo;const e=[CAM.x,CAM.y,CAM.z];
   const V=M4.look(e,[tx,ty,tz],[0,1,0]),P=M4.persp(CAM.fov,a,3,120);CAM.V=V;CAM.VP=M4.mul(P,V);CAM.IVP=M4.inv(CAM.VP);CAM.R=[V[0],V[4],V[8]];CAM.Up=[V[1],V[5],V[9]];U.uNF=[3,120];
   U.uVP=CAM.VP;U.uIVP=CAM.IVP;U.uCam=e;U.uCR=CAM.R;U.uCU=CAM.Up;U.uRes=[GX.w,GX.h];U.uTgt=[tx,ty,tz]}
 function project(x,y,z){const m=CAM.VP,w=m[3]*x+m[7]*y+m[11]*z+m[15];return[(m[0]*x+m[4]*y+m[8]*z+m[12])/w*.5+.5,(m[1]*x+m[5]*y+m[9]*z+m[13])/w*.5+.5,w]}
 /* screen point (0..1, y up) to the plane y=h */
 function unproject(u,v,h){const m=CAM.IVP,f=(z)=>{const x=u*2-1,y=v*2-1,w=m[3]*x+m[7]*y+m[11]*z+m[15];return[(m[0]*x+m[4]*y+m[8]*z+m[12])/w,(m[1]*x+m[5]*y+m[9]*z+m[13])/w,(m[2]*x+m[6]*y+m[10]*z+m[14])/w]};const a=f(-1),b=f(1),t=(h-a[1])/(b[1]-a[1]);return[a[0]+(b[0]-a[0])*t,a[2]+(b[2]-a[2])*t]}
-const inView=(x,z,m)=>Math.abs(x-CAM.tx)<24+m&&z-CAM.tz<13+m&&z-CAM.tz>-24-m;
+/* what the camera can see, plus room for tall things and their shadows */
+const inView=(x,z,m)=>Math.abs(x-CAM.tx)<CAM.vx+m&&z-CAM.tz<CAM.vs+m&&z-CAM.tz>-CAM.vn-m;
 function light(x,y,z,r,c,k,hero){if(LIGHTS.length<96&&inView(x,z,r))LIGHTS.push({x,y,z,r,c,k,hero:hero&&GX.q>0?1:0})}
 /* field stamps */
 const stTr=(x,z,r,push,vx,vz,w)=>STAMP.tr.add(x,z,r,0,push,vx||0,vz||0,w||0);
 const stCut=(x,z,r,v)=>STAMP.tr.add(x,z,r,2,0,0,v,0);
 const stRip=(x,z,r,h)=>STAMP.rip.add(x,z,r,2,h,0,0,0);
 const stFog=(x,z,r,push,vx,vz,clear)=>STAMP.fog.add(x,z,r,0,push,vx||0,vz||0,clear||0);
+const stHeat=(x,z,r,k)=>STAMP.fog.add(x,z,r,2,0,0,0,k);
 const stSplat=(x,z,r,R,G,B,A,spray)=>STAMP.spl.add(x,z,r,spray?3:2,R,G,B,A);
 function clearFields(){for(const k of['tr','rip','fog'])for(const F of FIELD[k]){target(F);gl.clearColor(0,0,k==='fog'?(U.uBase||0):0,0);gl.clear(gl.COLOR_BUFFER_BIT)}target(FIELD.sp);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);for(const k in STAMP)STAMP[k].n=0}
 function pass(P,F,ex){target(F);use(P,ex);full()}
@@ -71,7 +75,7 @@ function renderFrame(time){
   resize();const f=GX.f;U.uT=time%3600;U.uFrame=(GX.fr=(GX.fr||0)+1)%64;camUpdate();U.uHgt=FIELD.hgt;U.uNodes=ST.tex;U.uFlash=FX.flash;
   /* sun matrix, snapped to texels */
   {const s=U.uSunDir,R=27,e=[CAM.tx+s[0]*50,s[1]*50,CAM.tz-4+s[2]*50];const V=M4.look(e,[CAM.tx,0,CAM.tz-4],[0,0,-1]);const t=R*2/2048;V[12]=Math.round(V[12]/t)*t;V[13]=Math.round(V[13]/t)*t;U.uSVP=M4.mul(M4.ortho(R,R,1,100),V)}
-  const fp=project(FX.fx||0,(FX.fy||0)+.8,FX.fz||0);U.uFocus=[fp[0]*GX.w,fp[1]*GX.h,GX.h*.25,fp[2]-1.2];
+  const fp=project(FX.fx||0,(FX.fy||0)+.8,FX.fz||0);U.uFocus=[fp[0]*GX.w,fp[1]*GX.h,GX.h*.15,fp[2]-1.2];
   uploadBatches();uploadStrands();const hi=U.uSnowD>0;
   gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);
   /* shadow map */
@@ -91,7 +95,7 @@ function renderFrame(time){
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);target(f.hdr);use(PG.par);PART.draw();
   if(U.uWth>0){use(PG.wth);gl.bindVertexArray(quadVAO);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,[0,2600,2000,420,260][U.uWth]*(GX.q<1?.5:1)|0)}gl.disable(gl.BLEND);
   /* fog */
-  if(GX.q>0){pass(PG.fog,f.fog);pass(PG.fogUp,f.fog2,{uTex:f.fog.t[0],uPx:[1/f.fog.w,1/f.fog.h]})}else{target(f.fog2);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT)}
+  U.uFogN=GX.q>1?14:GX.q>0?10:8;pass(PG.fog,f.fog);pass(PG.fogUp,f.fog2,{uTex:f.fog.t[0],uPx:[1/f.fog.w,1/f.fog.h]})
   /* bloom */
   const B=f.bl;pass(PG.bright,B[0],{uTex:f.hdr.t[0],uPx:[1/GX.w,1/GX.h]});for(let i=1;i<B.length;i++)pass(PG.down,B[i],{uTex:B[i-1].t[0],uPx:[1/B[i-1].w,1/B[i-1].h]});
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);for(let i=B.length-1;i>0;i--)pass(PG.down,B[i-1],{uTex:B[i].t[0],uPx:[1/B[i].w,1/B[i].h]});gl.disable(gl.BLEND);

@@ -4,7 +4,7 @@
 <meta name="description" content="Writhe is a physics-heavy 3D action roguelike played in the browser. You are a mass of worms: lash, seize, hurl and tear apart enemies through five worlds (a rainy moor, a flooded cathedral, a foundry, a snowfield and a cosmic orrery), each with a boss. It has mutations that fuse, permanent upgrades, destructible scenery, water, fire and ragdolls. Works with keyboard and mouse, controller or touch. Dark body-horror look with real-time lighting.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0b0708">
-<link rel="icon" href="data:,"><link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:,"><link rel="stylesheet" href="fonts.css?v=2"><link rel="stylesheet" href="style.css?v=2">
 </head><body data-src="kb">
 <canvas id="gl"></canvas><canvas id="ov"></canvas>
 <div id="load"><h1>Writhe</h1><p id="loadT">Growing the worlds. The first load takes a few seconds.</p><button id="reload" hidden>Reload</button></div>
@@ -31,6 +31,7 @@
 <section class="pan sheet" id="settings"><header><button data-back>Back</button><h2>Settings</h2><span></span></header><div class="scr form">
   <label>Volume<input type="range" id="s_vol" min="0" max="1" step=".05"></label><label>Music<input type="range" id="s_mus" min="0" max="1" step=".05"></label>
   <label>Graphics<select id="s_q"><option value="auto">Automatic</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></label>
+  <label>Camera distance<input type="range" id="s_zoom" min=".8" max="1.4" step=".05"></label>
   <label>Screen shake<input type="range" id="s_shake" min="0" max="1.5" step=".1"></label><label>Gore<input type="range" id="s_gore" min="0" max="2" step=".1"></label>
   <label>Damage numbers<input type="checkbox" id="s_nums"></label><label>Aim assist (controller and touch)<input type="checkbox" id="s_assist"></label><button id="s_full">Toggle full screen</button>
   <h3>Controls</h3><table><tr><th></th><th>Keyboard, mouse</th><th>Controller</th></tr><tr><td>Move</td><td>W A S D</td><td>Left stick</td></tr><tr><td>Lash, or rend what you hold</td><td>Left click</td><td>RT or X</td></tr><tr><td>Grasp, release to hurl</td><td>Right click or E</td><td>LT or B</td></tr><tr><td>Surge</td><td>Space</td><td>A or RB</td></tr><tr><td>Erupt</td><td>Q</td><td>Y</td></tr><tr><td>Pause and build</td><td>Esc or Tab</td><td>Start</td></tr></table></div></section>
@@ -40,5 +41,5 @@
 <section class="pan" id="end"><h1 id="eT"></h1><p id="eS"></p><dl><div><dt>Ichor gained</dt><dd id="eG"></dd></div><div><dt>Killed</dt><dd id="eK"></dd></div><div><dt>Time</dt><dd id="eM"></dd></div><div><dt>Ichor held</dt><dd id="eI"></dd></div></dl><div id="eB"></div><div class="row"><button id="eAgain" data-first>Again</button><button id="eGen">Spend ichor</button><button id="eMenu">Title</button></div></section>
 <div class="pan" id="none"></div>
 
-<script src="js/core.js"></script><script src="js/gfx.js"></script><script src="js/shaders.js"></script><script src="js/meshes.js"></script><script src="js/render.js"></script><script src="js/physics.js"></script><script src="js/world.js"></script><script src="js/items.js"></script><script src="js/combat.js"></script><script src="js/creature.js"></script><script src="js/enemies.js"></script><script src="js/bosses.js"></script><script src="js/audio.js"></script><script src="js/game.js"></script><script src="js/ui.js"></script>
+<script src="js/core.js?v=2"></script><script src="js/gfx.js?v=2"></script><script src="js/shaders.js?v=2"></script><script src="js/meshes.js?v=2"></script><script src="js/render.js?v=2"></script><script src="js/physics.js?v=2"></script><script src="js/world.js?v=2"></script><script src="js/items.js?v=2"></script><script src="js/combat.js?v=2"></script><script src="js/creature.js?v=2"></script><script src="js/enemies.js?v=2"></script><script src="js/bosses.js?v=2"></script><script src="js/audio.js?v=2"></script><script src="js/game.js?v=2"></script><script src="js/ui.js?v=2"></script>
 </body></html>
