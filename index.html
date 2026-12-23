@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>iseamonkey: games and toys</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Games and instruments by iseamonkey that run in your browser. Nothing to install.">
+<meta property="og:title" content="iseamonkey: games and toys"><meta property="og:description" content="Games and instruments that run in your browser. Nothing to install."><meta property="og:type" content="website"><meta property="og:image" content="https://iseamonkey.github.io/covers/perihelion.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Jost:wght@400&family=Josefin+Sans:wght@300;600&display=swap">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box;margin:0;min-width:0}
+body{min-height:100vh;min-height:100dvh;display:grid;grid-template-rows:auto 1fr;background:#0a0b0f;color:#fff;font:400 18px/1.45 Inter,system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;padding:20px clamp(20px,4vw,56px)}h1{font-size:26px;font-weight:700;letter-spacing:-.02em}header p{color:#b9bcc8}
+/* One panel per game. To add a game, copy an <a> block, give it a cover in covers/, and set its colours. */
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));grid-auto-rows:minmax(480px,1fr)}
+a{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;padding:clamp(24px,4vw,56px);color:var(--ink);background:var(--bg);text-decoration:none}
+a img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:var(--at,center);transition:transform .9s cubic-bezier(.2,.7,.2,1)}a:hover img,a:focus-visible img{transform:scale(1.045)}
+a::after{content:"";position:absolute;inset:30% 0 0;background:linear-gradient(transparent,var(--bg) 82%)}a>:not(img){position:relative;z-index:1}
+h2{font-size:clamp(44px,5.4vw,84px);line-height:1;letter-spacing:-.03em}a p{max-width:27em;margin:12px 0 22px;text-wrap:pretty}
+b{padding:13px 28px;border-radius:99px;background:var(--btn);color:var(--on);font-weight:600}a:focus-visible{outline:4px solid var(--btn);outline-offset:-8px}
+.ph{--bg:#140a0b;--ink:#f7ecd6;--btn:#ffb04a;--on:#2a1204;font-family:Jost,Inter,sans-serif}.ph h2{font-family:"Josefin Sans",Jost,sans-serif;font-weight:300}.ph b{font-family:"Josefin Sans",Jost,sans-serif;padding:16px 30px 11px}
+.td{--bg:#4a0f22;--ink:#ffe9e1;--btn:#ffe9e1;--on:#4a0f22}.td h2{font-weight:700}.td img{height:70%;object-fit:contain;object-position:center 60%}.td::after{inset:58% 0 0}
+@media(max-width:960px){.td img{height:calc(100% - 250px);top:16px}.td::after{display:none}.ph img{height:78%;object-position:62% 40%}main{grid-auto-rows:minmax(560px,1fr)}}
+@media(max-width:480px){.td img{height:calc(100% - 290px)}.ph img{height:72%}h2{font-size:48px}}
+@media(prefers-reduced-motion:reduce){a img{transition:none}}
+</style></head><body>
+<header><h1>iseamonkey</h1><p>Games and instruments that run in your browser</p></header>
+<main>
+<a class="ph" href="/perihelion/"><img src="covers/perihelion.jpg" alt="A star collapsed into a black hole, bending the light of a rose-coloured stone floor"><h2>Perihelion</h2><p>You are the last small star. Pull wreckage into orbit, throw it, or collapse into a black hole. A physics roguelike.</p><b>Play</b></a>
+<a class="td" href="/Tactful-Digits-/"><img src="covers/tactful-digits.jpg" alt="A yellow drum, a coral string block, a teal flower and a violet drop"><h2>Tactful Digits</h2><p>A music studio you play with your hands. Made for iPad, and works on a computer too.</p><b>Open the studio</b></a>
+</main></body></html>
